@@ -103,7 +103,7 @@ describe("nextStepBlock", () => {
 			{ accent: "ansi-256:25", colour: true },
 		);
 
-		expect(output).toContain("\u001b[1m\u001b[38;5;25mNext step");
+		expect(output).toContain("\u001b[38;5;25m\u001b[1mNext step");
 		expect(output).toContain("\u001b[38;5;25mCommands");
 	});
 

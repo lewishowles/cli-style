@@ -96,7 +96,7 @@ describe("panel", () => {
 
 		expect(output).toContain("\u001b[38;5;210m");
 		expect(output).toContain("\u001b[38;5;252m");
-		expect(output).toContain("\u001b[38;5;116mError");
+		expect(output).toContain("\u001b[38;5;116m\u001b[1mError");
 		expect(output).toContain("\u001b[48;5;234m");
 		expect(stripAnsi(output)).toBe(
 			[

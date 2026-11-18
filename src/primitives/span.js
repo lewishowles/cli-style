@@ -1,10 +1,8 @@
 import { foreground, restoreStyles, style } from "../formatters/ansi.js";
+import { defaultWeightForTone } from "../theme/colours.js";
 
 // Inline spans use the same informational tone as hints by default.
 const defaultTone = "info";
-
-// Inline emphasis should remain visible without forcing a block-level renderer.
-const defaultWeight = "bold";
 
 /**
  * Render an inline text span.
@@ -18,7 +16,7 @@ const defaultWeight = "bold";
  * @param  {boolean}  options.colour
  *     Whether ANSI colour should be applied.
  * @param  {string}  options.weight
- *     Optional ANSI text weight.
+ *     Optional ANSI style, defaulting to bold, or normal weight for the muted tone.
  * @returns  {string}
  *     Rendered span.
  */
@@ -27,8 +25,8 @@ export function span(value = "", tone = defaultTone, options = {}) {
 		return value;
 	}
 
-	// The text weight, bold unless the options ask for another.
-	const weight = options.weight ?? defaultWeight;
+	// The weight the options ask for, otherwise bold, or normal weight for muted spans.
+	const weight = options.weight ?? defaultWeightForTone(tone);
 
 	// The text with the span's weight and tone switched back on after any coloured text.
 	const restoredValue = restoreStyles(value, [

@@ -4,6 +4,7 @@ import {
 	chartColours,
 	chipColours,
 	colourTokens,
+	foreground,
 	getColourToken,
 	getToneColour,
 	panelColours,
@@ -82,6 +83,24 @@ describe("Tone colours", () => {
 	test("Resolves tone colour values", () => {
 		expect(getToneColour("danger", { theme: themes.DARK })).toBe("ansi-256:210");
 		expect(getToneColour("missing")).toBeNull();
+	});
+
+	test("Uses the muted palette on a dark or light theme unless the background was guessed", () => {
+		expect(
+			foreground("Quiet", "muted", { backgroundKnown: true, colour: true, theme: themes.DARK }),
+		).toBe("\u001b[38;5;246mQuiet\u001b[0m");
+		expect(
+			foreground("Quiet", "muted", { backgroundKnown: true, colour: true, theme: themes.LIGHT }),
+		).toBe("\u001b[38;5;242mQuiet\u001b[0m");
+		expect(foreground("Quiet", "muted", { colour: true, theme: themes.DARK })).toBe(
+			"\u001b[38;5;246mQuiet\u001b[0m",
+		);
+		expect(
+			foreground("Quiet", "muted", { backgroundKnown: false, colour: true, theme: themes.DARK }),
+		).toBe("\u001b[2mQuiet\u001b[0m");
+		expect(
+			foreground("Quiet", "muted", { backgroundKnown: true, colour: true, theme: themes.AUTO }),
+		).toBe("\u001b[2mQuiet\u001b[0m");
 	});
 });
 

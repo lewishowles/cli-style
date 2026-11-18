@@ -90,6 +90,50 @@ describe("status", () => {
 		expect(warning).toContain("\u001b[2m Review\u001b[0m");
 	});
 
+	test.each([
+		["dark", "\u001b[38;5;246m"],
+		["light", "\u001b[38;5;242m"],
+	])("Uses one muted grey for status and detail on a reported %s background", (theme, code) => {
+		const output = status(resultTypes.UNCHANGED, "No change", {
+			backgroundKnown: true,
+			colour: true,
+			theme,
+		});
+
+		expect(output).toContain(`${code}↪ Unchanged`);
+		expect(output).toContain(`${code} No change\u001b[0m`);
+		expect(output).not.toContain("\u001b[1m");
+	});
+
+	test("Dims a muted status when the background is guessed", () => {
+		const output = status(resultTypes.UNCHANGED, "No change", {
+			backgroundKnown: false,
+			colour: true,
+			theme: "dark",
+		});
+
+		expect(output).toContain("\u001b[2m↪ Unchanged");
+		expect(output).toContain("\u001b[2m No change\u001b[0m");
+		expect(output).not.toContain("\u001b[1m");
+	});
+
+	test("Keeps a muted status unbolded in the auto theme", () => {
+		const output = status(resultTypes.SKIPPED, "No change", { colour: true, theme: "auto" });
+
+		expect(output).toContain("\u001b[2m– Skipped");
+		expect(output).not.toContain("\u001b[1m");
+	});
+
+	test.each([resultTypes.SKIPPED, resultTypes.UNKNOWN])(
+		"Keeps the %s status prefix unbolded",
+		(resultType) => {
+			const output = status(resultType, "Details", { colour: true, theme: "light" });
+
+			expect(output).toContain("\u001b[38;5;242m");
+			expect(output).not.toContain("\u001b[1m");
+		},
+	);
+
 	test("Restores the prefix weight and tone after caller-coloured label text", () => {
 		const output = status(resultTypes.FAILED, "Details", {
 			colour: true,

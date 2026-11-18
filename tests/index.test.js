@@ -35,6 +35,7 @@ describe("Initialisation", () => {
 		const ui = createCliStyle();
 
 		expect(ui.options).toEqual({
+			backgroundKnown: false,
 			colour: false,
 			isCi: false,
 			isDumb: false,

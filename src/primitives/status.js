@@ -1,4 +1,5 @@
 import { foreground, restoreStyles, style } from "../formatters/ansi.js";
+import { defaultWeightForTone } from "../theme/colours.js";
 import { getResultSymbol, getResultToken, resultTypes } from "../theme/results.js";
 import { renderTextRole, textRoles } from "../theme/roles.js";
 
@@ -34,16 +35,20 @@ export function status(resultType = resultTypes.UNKNOWN, detail = "", options = 
 		return `${prefix}${detailText}`;
 	}
 
-	// The prefix with its bold and tone switched back on after a coloured label.
+	// The prefix's weight: bold, or normal for muted statuses.
+	const weight = defaultWeightForTone(token.tone);
+
+	// The prefix with its weight and tone switched back on after a coloured label.
 	const restoredPrefix = restoreStyles(prefix, [
-		style("", "bold", options),
+		style("", weight, options),
 		foreground("", token.tone, options),
 	]);
 
+	// The whole prefix in the status tone, then at its weight.
 	const colouredPrefix = foreground(restoredPrefix, token.tone, options);
-	const boldPrefix = style(colouredPrefix, "bold", options);
+	const renderedPrefix = style(colouredPrefix, weight, options);
 
 	return detailText === ""
-		? boldPrefix
-		: `${boldPrefix}${renderTextRole(textRoles.SECONDARY, detailText, options)}`;
+		? renderedPrefix
+		: `${renderedPrefix}${renderTextRole(textRoles.SECONDARY, detailText, options)}`;
 }

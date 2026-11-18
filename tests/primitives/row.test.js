@@ -41,6 +41,16 @@ describe("row", () => {
 		expect(stripAnsi(output)).toBe("Package  @lewishowles/components");
 	});
 
+	test("Uses the reported dark muted grey for a default label", () => {
+		const output = row("Package", "value", {
+			backgroundKnown: true,
+			colour: true,
+			theme: "dark",
+		});
+
+		expect(output).toBe("\u001b[38;5;246mPackage\u001b[0m  value");
+	});
+
 	test("Colours the value when value colour is provided", () => {
 		const output = row("Status", "passed", {
 			colour: true,

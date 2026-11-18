@@ -111,8 +111,10 @@ describe("Help", () => {
 		expect(output).toContain(`${dim}%`);
 		expect(output).toContain(`${dim}<path>`);
 		expect(output).toContain(`${dim}read-only`);
-		expect(output).toContain("\u001b[3mRun project-tool --help for more commands.");
-		expect(output).toContain("\u001b[38;5;116mproject-tool");
+		expect(output).toContain(
+			"\u001b[2m\u001b[3mRun project-tool --help for more commands.\u001b[0m\u001b[0m",
+		);
+		expect(output).toContain("\u001b[38;5;116m\u001b[1mproject-tool");
 		expect(output).not.toContain("\u001b[1m\u001b[0m");
 
 		const plain = createCliStyle({ colour: false, width: 80 }).help(data);

@@ -66,7 +66,19 @@ describe("progressBar", () => {
 		});
 
 		expect(output).toContain("\u001b[38;5;215m██\u001b[0m");
-		expect(output).toContain("\u001b[38;5;246m░░\u001b[0m");
+		expect(output).toContain("\u001b[2m░░\u001b[0m");
 		expect(stripAnsi(output)).toBe("[██░░] 50% (2/4)");
+	});
+
+	test("Uses muted grey for the empty segment on a direct dark theme", () => {
+		const output = progressBar({
+			barWidth: 4,
+			colour: true,
+			max: 4,
+			theme: "dark",
+			value: 2,
+		});
+
+		expect(output).toContain("\u001b[38;5;246m░░\u001b[0m");
 	});
 });

@@ -97,7 +97,7 @@ describe("commandResult", () => {
 			{ accent: "ansi-256:25", colour: true },
 		);
 
-		expect(output).toContain("\u001b[1m\u001b[38;5;25mCommand result");
+		expect(output).toContain("\u001b[38;5;25m\u001b[1mCommand result");
 		expect(output).toContain("\u001b[38;5;25mDetails");
 	});
 

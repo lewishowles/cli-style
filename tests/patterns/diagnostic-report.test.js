@@ -165,7 +165,7 @@ describe("diagnosticReport", () => {
 			{ accent: "ansi-256:25", colour: true },
 		);
 
-		expect(output).toContain("\u001b[1m\u001b[38;5;25mProject diagnostics");
+		expect(output).toContain("\u001b[38;5;25m\u001b[1mProject diagnostics");
 		expect(output).toContain("\u001b[38;5;25mChecks");
 	});
 

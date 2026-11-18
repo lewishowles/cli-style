@@ -1,4 +1,3 @@
-import { restoreStyles, style } from "../formatters/ansi.js";
 import { getResultSymbol, resultTypes } from "../theme/results.js";
 import { renderTextRole, textRoles } from "../theme/roles.js";
 import { labelledLine } from "./labelled-line.js";
@@ -52,15 +51,9 @@ export function emptyState(title = "No results", detail = "", options = {}) {
 		return `${prefix}${detailText}`;
 	}
 
-	// The prefix with its bold switched back on after a coloured title.
-	const restoredPrefix = restoreStyles(prefix, [style("", "bold", options)]);
-
-	// The symbol and title, dimmed and bold so they stand apart from the detail.
-	const renderedPrefix = style(
-		renderTextRole(textRoles.SECONDARY, restoredPrefix, options),
-		"bold",
-		options,
-	);
+	// The symbol and title in the quiet secondary style. They are not bold, so they stay quiet
+	// when the secondary style falls back to dim.
+	const renderedPrefix = renderTextRole(textRoles.SECONDARY, prefix, options);
 
 	return `${renderedPrefix}${detailText}`;
 }

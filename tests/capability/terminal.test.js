@@ -221,10 +221,16 @@ describe("Terminal capability detection", () => {
 				},
 			}).theme,
 		).toBe("light");
+		expect(resolveTerminalCapabilities({ env: { COLORFGBG: "15;0" } }).backgroundKnown).toBe(true);
+		expect(resolveTerminalCapabilities({ env: { COLORFGBG: "0;15" } }).backgroundKnown).toBe(true);
 	});
 
 	test("Falls back to dark theme when COLORFGBG is unavailable or ambiguous", () => {
 		expect(resolveTerminalCapabilities().theme).toBe("dark");
+		expect(resolveTerminalCapabilities().backgroundKnown).toBe(false);
+		expect(resolveTerminalCapabilities({ env: { COLORFGBG: "15;default" } }).backgroundKnown).toBe(
+			false,
+		);
 		expect(
 			resolveTerminalCapabilities({
 				env: {
@@ -235,6 +241,12 @@ describe("Terminal capability detection", () => {
 	});
 
 	test("Uses COLORTERM and TERM_PROGRAM as best-effort theme signals", () => {
+		expect(resolveTerminalCapabilities({ env: { COLORTERM: "truecolor" } }).backgroundKnown).toBe(
+			false,
+		);
+		expect(
+			resolveTerminalCapabilities({ env: { TERM_PROGRAM: "Apple_Terminal" } }).backgroundKnown,
+		).toBe(false);
 		expect(
 			resolveTerminalCapabilities({
 				env: {
@@ -263,6 +275,10 @@ describe("Terminal capability detection", () => {
 	});
 
 	test("Prefers explicit theme flags and options over COLORFGBG", () => {
+		expect(resolveTerminalCapabilities({ argv: ["--dark"] }).backgroundKnown).toBe(true);
+		expect(resolveTerminalCapabilities({ argv: ["--light"] }).backgroundKnown).toBe(true);
+		expect(resolveTerminalCapabilities({ theme: "dark" }).backgroundKnown).toBe(true);
+		expect(resolveTerminalCapabilities({ theme: "light" }).backgroundKnown).toBe(true);
 		expect(
 			resolveTerminalCapabilities({
 				argv: ["--dark"],

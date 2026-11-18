@@ -514,8 +514,8 @@ describe("Adapter smoke tests", () => {
 		expect(result.stdout.trim().split("\n")).toEqual([
 			"\u001b[2mSingle\u001b[0m  a long value that stays together",
 			"\u001b[38;5;117mGroup\u001b[0m => another long value that stays together",
-			"\u001b[38;5;246mPython    \u001b[0m  a third long value that stays together",
-			"\u001b[38;5;246mJavaScript\u001b[0m  short",
+			"\u001b[2mPython    \u001b[0m  a third long value that stays together",
+			"\u001b[2mJavaScript\u001b[0m  short",
 		]);
 		expect(result.stderr).toBe("");
 	});

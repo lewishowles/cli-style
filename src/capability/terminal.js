@@ -48,6 +48,11 @@ export function resolveTerminalCapabilities(options = {}) {
 	});
 
 	return {
+		// Whether the background was reported by --dark or --light, an explicit theme option, or a recognised COLORFGBG, rather than guessed.
+		backgroundKnown:
+			readThemeFlag(argv) !== undefined ||
+			(isTheme(options.theme) && options.theme !== themes.AUTO) ||
+			resolveColourFgBgTheme(env.COLORFGBG) !== themes.AUTO,
 		colour,
 		isCi,
 		isDumb,

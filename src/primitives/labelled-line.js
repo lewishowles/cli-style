@@ -1,5 +1,6 @@
 import { expandTabs, foreground, restoreStyles, style, visibleWidth } from "../formatters/ansi.js";
 import { wrapText } from "../formatters/wrap.js";
+import { defaultWeightForTone } from "../theme/colours.js";
 
 // Falls back to the informational tone when no colour token is given.
 const defaultColour = "info";
@@ -74,17 +75,20 @@ function renderPrefix(prefix, options) {
 	// The caller's tone, or "info" when none is given.
 	const tone = resolveColour(options);
 
-	// The prefix with bold and the line's colour switched back on after a coloured icon or
-	// label, so the rest of the prefix keeps them.
+	// The prefix's weight: bold, or normal for muted lines.
+	const weight = defaultWeightForTone(tone);
+
+	// The prefix with its weight and the line's colour switched back on after a coloured icon
+	// or label, so the rest of the prefix keeps them.
 	const restoredPrefix = restoreStyles(prefix, [
-		style("", "bold", options),
+		style("", weight, options),
 		foreground("", tone, options),
 	]);
 
-	// The whole prefix in the line's colour, ready to be made bold.
+	// The whole prefix in the line's colour, ready for its weight.
 	const colouredPrefix = foreground(restoredPrefix, tone, options);
 
-	return style(colouredPrefix, "bold", options);
+	return style(colouredPrefix, weight, options);
 }
 
 /**

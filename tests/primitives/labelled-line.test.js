@@ -113,4 +113,22 @@ describe("labelledLine", () => {
 			"\u001b[1m\u001b[38;5;215m! \u001b[32mWarning\u001b[0m\u001b[1m\u001b[38;5;215m:\u001b[0m\u001b[0m Review the output.",
 		);
 	});
+
+	test.each([
+		["a reported dark background", "dark", true, "\u001b[38;5;246m"],
+		["a reported light background", "light", true, "\u001b[38;5;242m"],
+		["a guessed dark background", "dark", false, "\u001b[2m"],
+		["the auto theme", "auto", false, "\u001b[2m"],
+	])("Keeps a muted prefix unbolded with %s", (_case, theme, backgroundKnown, code) => {
+		const output = labelledLine("Quiet", "Details", {
+			backgroundKnown,
+			colour: true,
+			icon: "\u001b[31m-\u001b[0m",
+			theme,
+			tone: "muted",
+		});
+
+		expect(output).toContain(`${code} Quiet:`);
+		expect(output).not.toContain("\u001b[1m");
+	});
 });

@@ -14,15 +14,15 @@ export const textRoles = {
 	TITLE: "title",
 };
 
-// The styles each role uses: bold, dim or italic, plus the accent colour for titles and headings.
+// The styles each role uses: bold, italic, muted text, or the accent colour.
 const roleStyles = {
-	[textRoles.ANNOTATION]: { attributes: ["dim"] },
+	[textRoles.ANNOTATION]: { attributes: [], colour: colourTokens.muted },
 	[textRoles.COMMAND]: { attributes: ["bold"] },
 	[textRoles.HEADING]: { attributes: [], colour: colourTokens.accent },
-	[textRoles.HINT]: { attributes: ["dim", "italic"] },
-	[textRoles.PLACEHOLDER]: { attributes: ["dim"] },
-	[textRoles.PROMPT]: { attributes: ["dim"] },
-	[textRoles.SECONDARY]: { attributes: ["dim"] },
+	[textRoles.HINT]: { attributes: ["italic"], colour: colourTokens.muted },
+	[textRoles.PLACEHOLDER]: { attributes: [], colour: colourTokens.muted },
+	[textRoles.PROMPT]: { attributes: [], colour: colourTokens.muted },
+	[textRoles.SECONDARY]: { attributes: [], colour: colourTokens.muted },
 	[textRoles.TEXT]: { attributes: [] },
 	[textRoles.TITLE]: { attributes: ["bold"], colour: colourTokens.accent },
 };
@@ -52,28 +52,48 @@ export function renderTextRole(role, value, options = {}) {
 		return value;
 	}
 
-	const styles = roleStyle.attributes.map((attribute) => style("", attribute, options));
-	const accent = roleStyle.colour === undefined ? undefined : resolveAccent(options);
+	const roleColour = resolveRoleColour(roleStyle, options);
 
-	if (accent !== undefined) {
-		styles.push(foreground("", accent, options));
+	const wrappers = roleStyle.attributes.map(
+		(attribute) => (text) => style(text, attribute, options),
+	);
+
+	// Colour opens first so every quiet role, including hints, starts with the same dim or grey code.
+	if (roleColour !== undefined) {
+		wrappers.unshift((text) => foreground(text, roleColour, options));
 	}
 
-	if (styles.length === 0) {
+	if (wrappers.length === 0) {
 		return value;
 	}
 
-	let renderedValue = restoreStyles(value, styles);
+	const openingCodes = wrappers.map((wrap) => wrap(""));
 
-	if (accent !== undefined) {
-		renderedValue = foreground(renderedValue, accent, options);
-	}
+	let renderedValue = restoreStyles(value, openingCodes);
 
-	for (const attribute of [...roleStyle.attributes].reverse()) {
-		renderedValue = style(renderedValue, attribute, options);
+	for (const wrap of [...wrappers].reverse()) {
+		renderedValue = wrap(renderedValue);
 	}
 
 	return renderedValue;
+}
+
+/**
+ * Pick the colour a role draws: the muted token for quiet roles, the accent for titles and headings.
+ *
+ * @param  {object}  roleStyle
+ *     The role's entry from roleStyles.
+ * @param  {object}  options
+ *     Resolved theme and optional accent.
+ * @returns  {string|undefined}
+ *     A colour token or direct colour value, or undefined when the role has no colour.
+ */
+function resolveRoleColour(roleStyle, options) {
+	if (roleStyle.colour === undefined || roleStyle.colour === colourTokens.muted) {
+		return roleStyle.colour;
+	}
+
+	return resolveAccent(options);
 }
 
 /**

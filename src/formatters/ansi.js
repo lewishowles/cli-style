@@ -1,6 +1,6 @@
 import { eastAsianWidth } from "get-east-asian-width";
 
-import { resolveColourValue } from "../theme/colours.js";
+import { colourTokens, resolveColourValue, shouldDimMuted } from "../theme/colours.js";
 
 // ANSI reset sequence used after coloured output.
 const reset = "\u001b[0m";
@@ -75,9 +75,14 @@ const styleCodes = {
  * @param  {boolean}  options.colour
  *     Whether ANSI colour should be applied.
  * @returns  {string}
- *     Coloured text, or the original text when colour is disabled.
+ *     Coloured text, or the original text when colour is disabled. The muted token draws dim
+ *     text instead of the palette grey when the background was guessed or the theme is auto.
  */
 export function foreground(value, colour, options = {}) {
+	if (colour === colourTokens.muted && shouldDimMuted(options)) {
+		return style(value, "dim", options);
+	}
+
 	return wrapColour(value, colour, options, createForegroundCode);
 }
 

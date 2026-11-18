@@ -54,6 +54,7 @@ const palettes = {
 		chipDanger: defaultBackground,
 		chipInfo: defaultBackground,
 		chipNeutral: defaultBackground,
+		chipNeutralText: defaultForeground,
 		chipSuccess: defaultBackground,
 		chipWarning: defaultBackground,
 	},
@@ -78,6 +79,7 @@ const palettes = {
 		chipDanger: "ansi-256:52",
 		chipInfo: "ansi-256:17",
 		chipNeutral: "ansi-256:236",
+		chipNeutralText: "ansi-256:248",
 		chipSuccess: "ansi-256:22",
 		chipWarning: "ansi-256:58",
 	},
@@ -102,6 +104,7 @@ const palettes = {
 		chipDanger: "ansi-256:224",
 		chipInfo: "ansi-256:153",
 		chipNeutral: "ansi-256:254",
+		chipNeutralText: "ansi-256:240",
 		chipSuccess: "ansi-256:194",
 		chipWarning: "ansi-256:229",
 	},
@@ -135,7 +138,7 @@ export const chipColours = {
 	},
 	neutral: {
 		background: "chipNeutral",
-		foreground: "muted",
+		foreground: "chipNeutralText",
 	},
 	success: {
 		background: "chipSuccess",
@@ -214,6 +217,22 @@ export const toneColours = {
 };
 
 /**
+ * Choose the text weight a tone uses when the caller does not set one.
+ *
+ * Muted text is never bold by default because the muted style can fall back to dim, and
+ * bold with dim renders inconsistently across terminals. "normal" deliberately has no
+ * style code, so style() and restoreStyles() add nothing for that weight.
+ *
+ * @param  {string}  tone
+ *     The text's colour tone.
+ * @returns  {string}
+ *     "normal" for muted text, or "bold" for other tones.
+ */
+export function defaultWeightForTone(tone) {
+	return tone === colourTokens.muted ? "normal" : "bold";
+}
+
+/**
  * Resolve a colour token by name for the active theme.
  *
  * @param  {string}  colourName
@@ -277,6 +296,25 @@ export function resolveColourValue(colour, options = {}) {
  */
 export function isTheme(theme) {
 	return Object.values(themes).includes(theme);
+}
+
+/**
+ * Decide whether muted text uses the terminal's dim attribute instead of the palette grey.
+ *
+ * The grey is only safe on a background someone reported, because a dark theme picked as a
+ * fallback would put the dark-theme grey on what may be a white background. A missing
+ * backgroundKnown counts as reported, so a direct renderer call with theme dark or light keeps the grey.
+ *
+ * @param  {object}  options
+ *     Rendering options with the resolved theme and, from createCliStyle, the backgroundKnown flag.
+ * @returns  {boolean}
+ *     True when the background was guessed or the theme is neither dark nor light.
+ */
+export function shouldDimMuted(options = {}) {
+	return (
+		options.backgroundKnown === false ||
+		(options.theme !== themes.DARK && options.theme !== themes.LIGHT)
+	);
 }
 
 /**

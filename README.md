@@ -90,17 +90,17 @@ Renderer methods return strings. `ui.print()`, `ui.write()`, and CLI commands ha
 
 Use `ui.text(role, value)` to style a piece of text by its purpose. For example, `ui.text("heading", "Options")` uses the accent colour. The available roles are:
 
-| Role          | Use for                                   |
-| ------------- | ----------------------------------------- |
-| `title`       | The main title, in bold accent colour.    |
-| `heading`     | A section heading, in accent colour.      |
-| `command`     | A command name, in bold.                  |
-| `placeholder` | A replaceable value in a command, dimmed. |
-| `secondary`   | Supporting text, dimmed.                  |
-| `annotation`  | A short note beside a value, dimmed.      |
-| `prompt`      | A prompt marker before a command, dimmed. |
-| `hint`        | A closing suggestion, dimmed and italic.  |
-| `text`        | Ordinary text without added styling.      |
+| Role          | Use for                                  |
+| ------------- | ---------------------------------------- |
+| `title`       | The main title, in bold accent colour.   |
+| `heading`     | A section heading, in accent colour.     |
+| `command`     | A command name, in bold.                 |
+| `placeholder` | A replaceable value in a command, muted. |
+| `secondary`   | Supporting text, muted.                  |
+| `annotation`  | A short note beside a value, muted.      |
+| `prompt`      | A prompt marker before a command, muted. |
+| `hint`        | A closing suggestion, muted and italic.  |
+| `text`        | Ordinary text without added styling.     |
 
 Set the title and heading accent with `createCliStyle({ accent })`. Each colour can be a theme colour name, an `ansi-256:N` value (N from 0 to 255), or a six-digit hex value. Pass one colour for both themes, such as `accent: "ansi-256:25"`, or a pair such as `accent: { light: "ansi-256:30", dark: "ansi-256:116" }`. An invalid colour or an incomplete pair throws a `TypeError`. Hex colours such as `#123456` need a truecolour terminal to display as intended.
 
@@ -422,7 +422,7 @@ Use `profile: "agent"` for Markdown-compatible `-` bullets, or `unicode: false` 
 
 - `value`: inline text to emphasise
 - `tone`: optional tone, defaulting to `info`
-- `weight`: optional ANSI style, defaulting to `bold`
+- `weight`: optional ANSI style, defaulting to `bold`, or normal weight for the `muted` tone
 
 ### `hint`
 
@@ -731,15 +731,18 @@ Only one spinner can be active at a time; starting a second while one is running
 
 Most renderers accept the same output options:
 
-| Option    | Purpose                                                                   |
-| --------- | ------------------------------------------------------------------------- |
-| `profile` | Output profile: `human`, `agent`, `diagnostic`, `ci`, `plain`, or `json`. |
-| `colour`  | Whether ANSI colour should be applied.                                    |
-| `theme`   | `auto`, `light`, or `dark` semantic colour palette.                       |
-| `unicode` | Whether Unicode symbols should be used.                                   |
-| `width`   | Available output width for renderers that adapt layout.                   |
+| Option            | Purpose                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| `profile`         | Output profile: `human`, `agent`, `diagnostic`, `ci`, `plain`, or `json`.                    |
+| `colour`          | Whether ANSI colour should be applied.                                                       |
+| `theme`           | `auto`, `light`, or `dark` semantic colour palette.                                          |
+| `unicode`         | Whether Unicode symbols should be used.                                                      |
+| `width`           | Available output width for renderers that adapt layout.                                      |
+| `backgroundKnown` | Whether a theme flag, explicit theme, or recognised `COLORFGBG` slot reports the background. |
 
 Use `createCliStyle()` to resolve these options from `argv`, `env`, `stdout`, CI, TTY, `NO_COLOR`, `FORCE_COLOR`, and terminal capability. `theme: "auto"` resolves in this order: explicit `--light`/`--dark` flags or `theme: "light"`/`"dark"`, recognised `COLORFGBG` background slot, `COLORTERM` or `TERM_PROGRAM`, then a dark fallback. The additional environment signals are best-effort terminal identifiers, so they select the conservative dark palette rather than claiming a light or dark preference. `NO_COLOR`, `TERM=dumb`, `--plain`, and explicit no-colour flags still disable colour.
+
+`backgroundKnown` is true only when a theme flag, an explicit light or dark theme, or a recognised `COLORFGBG` slot supplies the background. Quiet text uses the theme's muted grey on a dark or light theme unless `backgroundKnown` is false. `createCliStyle()` sets that flag from the terminal. A direct renderer call with a dark or light theme uses grey unless you pass `backgroundKnown: false`; an auto theme uses the terminal's dim attribute.
 
 ### CLI and Bash flags
 
@@ -807,6 +810,10 @@ Result types drive symbols, labels, priority, and semantic colour:
 | `failed`    | Failed    | `×`     | `x`   | `danger`  |
 
 Tone values used by public APIs include `info`, `success`, `warning`, `danger`, and `muted`.
+
+The `muted` tone uses the same quiet style as the `ui.text` roles, including row labels and status details: grey on a dark or light theme unless `backgroundKnown` is false, and dim when the background is guessed or the theme is auto.
+
+Muted status, labelled-line and empty-state prefixes use normal weight. Muted spans also use normal weight unless you pass an explicit `weight`. Neutral chips use grey text 248 on fill 236 in the dark theme and text 240 on fill 254 in the light theme. Auto-theme chips remain plain `[label]` text.
 
 ## Gallery
 

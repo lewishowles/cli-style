@@ -90,13 +90,30 @@ describe("Feedback primitives", () => {
 		expect(stripAnsi(errorOutput)).toContain("× Error: Build failed");
 	});
 
-	test("Restores the empty-state prefix weight and tone after caller-coloured title text", () => {
+	test("Restores the empty-state prefix tone after caller-coloured title text", () => {
 		const output = emptyState("\u001b[31mGone\u001b[0m again", "Try later.", {
 			colour: true,
 			unicode: false,
 		});
 
-		expect(output).toContain("\u001b[31mGone\u001b[0m\u001b[2m\u001b[1m again");
+		expect(output).toContain("\u001b[31mGone\u001b[0m\u001b[2m again");
+		expect(output).not.toContain("\u001b[1m");
 		expect(stripAnsi(output)).toBe("- Gone again Try later.");
+	});
+
+	test.each([
+		["a reported dark background", "dark", true, "\u001b[38;5;246m"],
+		["a reported light background", "light", true, "\u001b[38;5;242m"],
+		["a guessed dark background", "dark", false, "\u001b[2m"],
+		["the auto theme", "auto", false, "\u001b[2m"],
+	])("Keeps an empty-state prefix unbolded with %s", (_case, theme, backgroundKnown, code) => {
+		const output = emptyState("No results", "Try later.", {
+			backgroundKnown,
+			colour: true,
+			theme,
+		});
+
+		expect(output).toContain(code);
+		expect(output).not.toContain("\u001b[1m");
 	});
 });

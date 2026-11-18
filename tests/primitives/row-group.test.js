@@ -144,6 +144,17 @@ describe("rowGroup", () => {
 		expect(stripAnsi(output)).toContain("Source    main");
 	});
 
+	test("Uses muted grey for default labels when the background is reported", () => {
+		const output = rowGroup({
+			backgroundKnown: true,
+			colour: true,
+			rows: [{ label: "Source", value: "main" }],
+			theme: "light",
+		});
+
+		expect(output).toContain("\u001b[38;5;242mSource\u001b[0m");
+	});
+
 	test("Passes wrapping options through to each row", () => {
 		const output = rowGroup({
 			colour: false,

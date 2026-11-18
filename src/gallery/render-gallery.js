@@ -797,6 +797,7 @@ function renderPrimitives(options) {
 		...Object.values(textRoles).map(
 			(role) => `${role}: ${renderTextRole(role, "The quick brown fox", options)}`,
 		),
+		`Muted role and status: ${renderTextRole(textRoles.SECONDARY, "Quiet text", options)} | ${status(resultTypes.UNCHANGED, "Quiet result", options)}`,
 		`Custom accent: ${renderTextRole(textRoles.HEADING, "The quick brown fox", customAccentOptions)}`,
 		"",
 		"Chips",

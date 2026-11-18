@@ -84,7 +84,18 @@ describe("stepProgress", () => {
 
 		expect(output).toContain("\u001b[38;5;114m✓\u001b[0m");
 		expect(output).toContain("\u001b[38;5;117m…\u001b[0m");
-		expect(output).toContain("\u001b[38;5;246m–\u001b[0m");
+		expect(output).toContain("\u001b[2m–\u001b[0m");
 		expect(stripAnsi(output)).toBe(["1/3 ✓ Install", "2/3 … Build", "3/3 – Publish"].join("\n"));
+	});
+
+	test("Uses muted grey for a pending step on a direct dark theme", () => {
+		const output = stepProgress({
+			colour: true,
+			current: 1,
+			steps: ["Install", "Build", "Publish"],
+			theme: "dark",
+		});
+
+		expect(output).toContain("\u001b[38;5;246m–\u001b[0m");
 	});
 });

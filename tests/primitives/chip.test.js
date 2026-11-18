@@ -47,4 +47,22 @@ describe("chip", () => {
 
 		expect(output).toBe("[Unknown]");
 	});
+
+	test.each([
+		["dark", "\u001b[38;5;248m", "\u001b[48;5;236m"],
+		["light", "\u001b[38;5;240m", "\u001b[48;5;254m"],
+	])(
+		"Keeps readable grey neutral chip text on the %s fill when the background is guessed",
+		(theme, greyCode, fillCode) => {
+			const output = chip("Quiet", "neutral", { backgroundKnown: false, colour: true, theme });
+
+			expect(output).toContain(fillCode);
+			expect(output).toContain(`${greyCode} Quiet `);
+			expect(output).not.toContain("\u001b[2m");
+		},
+	);
+
+	test("Keeps auto neutral chips plain", () => {
+		expect(chip("Quiet", "neutral", { colour: true, theme: "auto" })).toBe("[Quiet]");
+	});
 });

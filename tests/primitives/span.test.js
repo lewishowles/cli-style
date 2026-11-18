@@ -40,4 +40,27 @@ describe("span", () => {
 		expect(output).toContain("\u001b[38;5;117m");
 		expect(stripAnsi(output)).toBe("i Hint: Run npm run docs:readme before release.");
 	});
+
+	test.each([
+		["a reported dark background", "dark", true, "\u001b[38;5;246m"],
+		["a reported light background", "light", true, "\u001b[38;5;242m"],
+		["a guessed dark background", "dark", false, "\u001b[2m"],
+		["the auto theme", "auto", false, "\u001b[2m"],
+	])("Uses normal weight for a muted span with %s", (_case, theme, backgroundKnown, code) => {
+		const output = span("\u001b[31mQuiet\u001b[0m again", "muted", {
+			backgroundKnown,
+			colour: true,
+			theme,
+		});
+
+		expect(output).toContain(code);
+		expect(output).not.toContain("\u001b[1m");
+		expect(stripAnsi(output)).toBe("Quiet again");
+	});
+
+	test("Honours an explicit bold weight on a muted span", () => {
+		const output = span("Quiet", "muted", { colour: true, theme: "dark", weight: "bold" });
+
+		expect(output).toContain("\u001b[1m");
+	});
 });

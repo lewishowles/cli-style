@@ -31,7 +31,7 @@ describe("Text roles", () => {
 		const ui = createCliStyle({ accent: "#123456", colour: true });
 
 		expect(ui.text("heading", "Heading")).toBe("\u001b[38;2;18;52;86mHeading\u001b[0m");
-		expect(ui.text("title", "Title")).toBe("\u001b[1m\u001b[38;2;18;52;86mTitle\u001b[0m\u001b[0m");
+		expect(ui.text("title", "Title")).toBe("\u001b[38;2;18;52;86m\u001b[1mTitle\u001b[0m\u001b[0m");
 	});
 
 	test("Chooses a paired accent from the resolved theme", () => {
@@ -45,7 +45,7 @@ describe("Text roles", () => {
 		expect(automatic.text("heading", "H")).toContain("\u001b[38;2;18;52;86m");
 	});
 
-	test("Uses terminal attributes for emphasis without fixed grey", () => {
+	test("Uses dim text when the terminal background is unknown", () => {
 		const ui = createCliStyle({ colour: true });
 
 		expect(ui.text("command", "Run")).toBe("\u001b[1mRun\u001b[0m");
@@ -62,14 +62,49 @@ describe("Text roles", () => {
 		);
 	});
 
+	test.each([
+		["dark", "15;0", "\u001b[38;5;246m"],
+		["light", "0;15", "\u001b[38;5;242m"],
+	])(
+		"Uses the same muted grey for quiet roles on a reported %s background",
+		(theme, colourFgBg, code) => {
+			const ui = createCliStyle({ colour: true, env: { COLORFGBG: colourFgBg } });
+
+			expect(ui.options.theme).toBe(theme);
+			expect(ui.options.backgroundKnown).toBe(true);
+
+			for (const role of ["annotation", "placeholder", "prompt", "secondary"]) {
+				expect(ui.text(role, "Quiet")).toBe(`${code}Quiet\u001b[0m`);
+			}
+
+			expect(ui.text("hint", "Quiet")).toBe(`${code}\u001b[3mQuiet\u001b[0m\u001b[0m`);
+		},
+	);
+
 	test("Keeps every role unchanged in plain and no-colour output", () => {
 		const plain = createCliStyle({ colour: true, profile: "plain" });
+		const json = createCliStyle({ colour: true, profile: "json" });
 		const noColour = createCliStyle({ colour: false });
 
 		for (const role of expectedRoles) {
 			expect(plain.text(role, "Example")).toBe("Example");
+			expect(json.text(role, "Example")).toBe("Example");
 			expect(noColour.text(role, "Example")).toBe("Example");
 		}
+	});
+
+	test.each([
+		["plain flag", { argv: ["--plain"] }, false],
+		["no-colour flag", { argv: ["--no-colour"] }, false],
+		["no-color flag", { argv: ["--no-color"] }, false],
+		["NO_COLOR", { env: { NO_COLOR: "1" } }, false],
+		["dumb terminal", { env: { TERM: "dumb" } }, false],
+		["redirected output", { stdout: { isTTY: false } }, false],
+		["forced colour", { env: { FORCE_COLOR: "1" }, stdout: { isTTY: false } }, true],
+	])("Honours colour capability for quiet roles with %s", (_label, inputs, hasColour) => {
+		const ui = createCliStyle({ ...inputs, stdout: inputs.stdout ?? { isTTY: true } });
+
+		expect(ui.text("secondary", "Quiet").includes("\u001b[")).toBe(hasColour);
 	});
 
 	test("Rejects unknown roles even when colour is disabled", () => {
@@ -131,5 +166,6 @@ describe("Text roles", () => {
 		}
 
 		expect(output).toContain("Custom accent: \u001b[38;2;102;51;153m");
+		expect(output).toContain("Muted role and status:");
 	});
 });
