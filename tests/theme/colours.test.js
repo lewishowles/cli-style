@@ -4,7 +4,6 @@ import {
 	chartColours,
 	chipColours,
 	colourTokens,
-	foreground,
 	getColourToken,
 	getToneColour,
 	panelColours,
@@ -12,9 +11,9 @@ import {
 	resolveColourValue,
 	tableColours,
 	terminalColours,
-	themes,
 	toneColours,
-} from "../../src/index.js";
+} from "../../src/theme/colours.js";
+import { foreground, themes } from "../../src/index.js";
 
 describe("Colour tokens", () => {
 	test("Defines stable semantic colour roles", () => {

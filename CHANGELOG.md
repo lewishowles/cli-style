@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- BREAKING: The package entry no longer exports CLI and gallery helpers (`renderHelp`, `parseCatalogueRequest`, `renderCatalogue`, `parseAdapterPathRequest`, `renderAdapterPath`, `adapterNames`, `parseRenderRequest`, `renderJsonInput`, `renderGallery`, `galleryFixtures`, `gallerySections`, `galleryVariants`), catalogue data (`rendererCatalogue`, `rendererNames`, `getRendererMetadata`), capability and width helpers (`resolveProfile`, `resolveTerminalCapabilities`, `resolveTheme`, `isProfile`, `defaultWidth`, `minimumWidth`, `normaliseWidth`), spinner and reporter internals (`renderSpinnerFrame`, `runSpinner`, `renderGroup`, `renderReporterDivider`, `renderReporterStatus`, `renderSection`), or theme and result token helpers (`bulletTokens`, `getBulletSymbol`, `chartColours`, `chipColours`, `colourTokens`, `diffColours`, `getColourToken`, `getToneColour`, `panelColours`, `promptColours`, `resolveColourValue`, `tableColours`, `terminalColours`, `toneColours`, `getHighestSeverityResult`, `getResultSymbol`, `getResultToken`, `resultTokens`, `severityOrder`). Import the public renderers and patterns from the package entry. To read the detected terminal settings, such as width and `backgroundKnown`, use `createCliStyle().options` instead of `resolveTerminalCapabilities()`.
+
 ### Changed
 
 - Quiet text, including row labels, status details, progress bar tracks, pending step markers, quote markers, chart labels, and diff prefixes, uses the muted palette grey on a dark or light theme unless the terminal background was guessed, when it is dim instead. Gallery terminal frame titles follow the same rule. Muted result statuses now follow it too.
@@ -10,7 +14,7 @@
 
 ### Added
 
-- `resolveTerminalCapabilities()` and `createCliStyle().options` now expose `backgroundKnown` so callers can see whether the background was reported or guessed.
+- `createCliStyle().options` now exposes `backgroundKnown` so callers can see whether the background was reported or guessed.
 
 ## 0.19.0 - 2026-10-28
 

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { profiles, resolveProfile } from "../../src/index.js";
+import { resolveProfile } from "../../src/capability/resolve-profile.js";
+import { profiles } from "../../src/index.js";
 
 describe("Profile resolution", () => {
 	test("Uses explicit profile when supported", () => {

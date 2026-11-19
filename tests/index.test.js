@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
+import * as publicApi from "../src/index.js";
+
+import { renderHelp } from "../src/cli/help.js";
+import { renderGallery } from "../src/gallery/render-gallery.js";
+import { renderGroup, renderReporterDivider } from "../src/reporters/create-reporter.js";
+
 import {
 	agentTranscript,
 	auditFinding,
@@ -18,10 +24,6 @@ import {
 	panel,
 	profiles,
 	progressBar,
-	renderGallery,
-	renderHelp,
-	renderGroup,
-	renderReporterDivider,
 	span,
 	step,
 	stepProgress,
@@ -29,6 +31,53 @@ import {
 	table,
 	taskSummary,
 } from "../src/index.js";
+
+test("Exports only the intended public API", () => {
+	expect(Object.keys(publicApi).sort()).toEqual(
+		[
+			"agentTranscript",
+			"auditFinding",
+			"background",
+			"barChart",
+			"bulletList",
+			"chip",
+			"commandResult",
+			"compactDataTable",
+			"confirmationResult",
+			"createCliStyle",
+			"createReporter",
+			"diagnosticReport",
+			"diffBlock",
+			"divider",
+			"emptyState",
+			"errorBlock",
+			"foreground",
+			"help",
+			"hint",
+			"labelledLine",
+			"nextStepBlock",
+			"panel",
+			"profiles",
+			"progressBar",
+			"quoteBlock",
+			"resultTypes",
+			"row",
+			"rowGroup",
+			"sparkline",
+			"span",
+			"spinner",
+			"status",
+			"step",
+			"stepProgress",
+			"stepStates",
+			"stripAnsi",
+			"style",
+			"table",
+			"taskSummary",
+			"themes",
+		].sort(),
+	);
+});
 
 describe("Initialisation", () => {
 	test("Creates a renderer with default options", () => {

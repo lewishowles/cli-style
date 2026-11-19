@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { createCliStyle, renderGallery, stripAnsi } from "../../src/index.js";
+import { renderGallery } from "../../src/gallery/render-gallery.js";
+import { createCliStyle, stripAnsi } from "../../src/index.js";
 import { textRoles } from "../../src/theme/roles.js";
 
 // The public role names must all have a rendering choice.

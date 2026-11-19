@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { defaultWidth, minimumWidth, normaliseWidth } from "../../src/index.js";
+import { defaultWidth, minimumWidth, normaliseWidth } from "../../src/formatters/width.js";
 
 describe("Width normalisation", () => {
 	test("Falls back when width is unusable", () => {

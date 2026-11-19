@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-import { renderGallery } from "../src/index.js";
+import { renderGallery } from "../src/gallery/render-gallery.js";
 
 // Stable options for reviewing gallery output outside the current terminal.
 const reviewOptions = {

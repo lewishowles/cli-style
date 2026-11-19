@@ -1,10 +1,12 @@
 #!/usr/bin/env bun
 
 import { Buffer } from "node:buffer";
-import { createCliStyle, renderGallery, renderHelp } from "../src/index.js";
+import { createCliStyle } from "../src/index.js";
 import { parseAdapterPathRequest, renderAdapterPath } from "../src/cli/adapter-path-command.js";
 import { parseCatalogueRequest, renderCatalogue } from "../src/cli/catalogue-command.js";
 import { parseRenderRequest, renderJsonInput } from "../src/cli/render-command.js";
+import { renderHelp } from "../src/cli/help.js";
+import { renderGallery } from "../src/gallery/render-gallery.js";
 
 import {
 	parseGalleryRequest,

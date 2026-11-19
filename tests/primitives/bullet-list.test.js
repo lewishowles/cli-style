@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { bulletList, getBulletSymbol, stripAnsi } from "../../src/index.js";
+import { bulletList, stripAnsi } from "../../src/index.js";
+import { getBulletSymbol } from "../../src/theme/bullets.js";
 
 describe("bulletList", () => {
 	test("Renders flat items with Unicode bullets", () => {

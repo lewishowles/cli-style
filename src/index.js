@@ -1,35 +1,7 @@
 export { createCliStyle, profiles } from "./create-cli-style.js";
 
-export { resolveProfile } from "./capability/resolve-profile.js";
-export { resolveTerminalCapabilities, resolveTheme } from "./capability/terminal.js";
-export { isProfile } from "./profiles/profiles.js";
-
-export { renderHelp } from "./cli/help.js";
-export { parseCatalogueRequest, renderCatalogue } from "./cli/catalogue-command.js";
-export {
-	getRendererMetadata,
-	rendererCatalogue,
-	rendererNames,
-} from "./catalogue/renderer-catalogue.js";
-
-export {
-	adapterNames,
-	parseAdapterPathRequest,
-	renderAdapterPath,
-} from "./cli/adapter-path-command.js";
-
-export { parseRenderRequest, renderJsonInput } from "./cli/render-command.js";
-
-export {
-	galleryFixtures,
-	gallerySections,
-	galleryVariants,
-	renderGallery,
-} from "./gallery/render-gallery.js";
-
 export { background, foreground, stripAnsi, style } from "./formatters/ansi.js";
-export { defaultWidth, minimumWidth, normaliseWidth } from "./formatters/width.js";
-export { renderSpinnerFrame, runSpinner, spinner } from "./interactive/spinner.js";
+export { spinner } from "./interactive/spinner.js";
 export { agentTranscript } from "./patterns/agent-transcript.js";
 export { auditFinding } from "./patterns/audit-finding.js";
 export { commandResult } from "./patterns/command-result.js";
@@ -57,37 +29,6 @@ export { status } from "./primitives/status.js";
 export { step, stepProgress, stepStates } from "./primitives/step-progress.js";
 export { table } from "./primitives/table.js";
 
-export {
-	createReporter,
-	renderGroup,
-	renderReporterDivider,
-	renderReporterStatus,
-	renderSection,
-} from "./reporters/create-reporter.js";
-
-export { bulletTokens, getBulletSymbol } from "./theme/bullets.js";
-
-export {
-	chartColours,
-	chipColours,
-	colourTokens,
-	diffColours,
-	getColourToken,
-	getToneColour,
-	panelColours,
-	promptColours,
-	resolveColourValue,
-	tableColours,
-	terminalColours,
-	themes,
-	toneColours,
-} from "./theme/colours.js";
-
-export {
-	getHighestSeverityResult,
-	getResultSymbol,
-	getResultToken,
-	resultTokens,
-	resultTypes,
-	severityOrder,
-} from "./theme/results.js";
+export { createReporter } from "./reporters/create-reporter.js";
+export { themes } from "./theme/colours.js";
+export { resultTypes } from "./theme/results.js";

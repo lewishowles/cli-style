@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-	createReporter,
 	renderGroup,
 	renderReporterDivider,
 	renderReporterStatus,
 	renderSection,
-	resultTypes,
-} from "../../src/index.js";
+} from "../../src/reporters/create-reporter.js";
+import { createReporter, resultTypes } from "../../src/index.js";
 
 describe("Render contracts", () => {
 	test("Renders section headings through info status", () => {

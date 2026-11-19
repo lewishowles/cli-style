@@ -5,9 +5,9 @@ import {
 	getResultSymbol,
 	getResultToken,
 	resultTokens,
-	resultTypes,
 	severityOrder,
-} from "../../src/index.js";
+} from "../../src/theme/results.js";
+import { resultTypes } from "../../src/index.js";
 
 describe("Result tokens", () => {
 	test("Defines each shared result state", () => {

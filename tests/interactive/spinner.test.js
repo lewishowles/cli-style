@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { renderSpinnerFrame, runSpinner, spinner } from "../../src/index.js";
+import { renderSpinnerFrame, runSpinner } from "../../src/interactive/spinner.js";
+import { spinner } from "../../src/index.js";
 
 /**
  * Create a stream stand-in that records every write call.

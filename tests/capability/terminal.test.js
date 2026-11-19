@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { resolveTerminalCapabilities } from "../../src/index.js";
+import { resolveTerminalCapabilities } from "../../src/capability/terminal.js";
 
 describe("Terminal capability detection", () => {
 	test("Uses stream TTY and width when available", () => {
