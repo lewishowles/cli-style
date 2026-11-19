@@ -68,8 +68,8 @@ const styleCodes = {
  *
  * @param  {string}  value
  *     Text to wrap.
- * @param  {string}  colour
- *     Colour token name, ANSI-256 palette index, or hex colour.
+ * @param  {keyof typeof colourTokens | `ansi-256:${number}` | `#${string}` | (string & {})}  colour
+ *     Semantic colour name, ANSI-256 palette index, or hex colour.
  * @param  {object}  options
  *     Formatting options.
  * @param  {boolean}  options.colour
@@ -91,8 +91,8 @@ export function foreground(value, colour, options = {}) {
  *
  * @param  {string}  value
  *     Text to wrap.
- * @param  {string}  colour
- *     Colour token name, ANSI-256 palette index, or hex colour.
+ * @param  {keyof typeof colourTokens | `ansi-256:${number}` | `#${string}` | (string & {})}  colour
+ *     Semantic colour name, ANSI-256 palette index, or hex colour.
  * @param  {object}  options
  *     Formatting options.
  * @param  {boolean}  options.colour
