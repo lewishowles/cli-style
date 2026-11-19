@@ -16,24 +16,33 @@
 		"examples",
 		"scripts",
 		"src",
+		"types",
 		"CHANGELOG.md",
 		"README.md"
 	],
 	"type": "module",
 	"sideEffects": false,
+	"types": "./types/index.d.ts",
 	"exports": {
-		".": "./src/index.js"
+		".": {
+			"types": "./types/index.d.ts",
+			"default": "./src/index.js"
+		}
 	},
 	"publishConfig": {
 		"access": "public"
 	},
 	"scripts": {
 		"build:binary": "scripts/build-binary.sh",
+		"build:types": "rm -rf types && tsc --project tsconfig.json",
 		"check": "vp check --fix && bun run check:adapters",
 		"check:adapters": "bun scripts/generate-adapters.js --check",
+		"check:packed-types": "bash tests/types/check-packed-types.sh",
+		"check:types": "bun run build:types && tsc --noEmit --project tests/types/tsconfig.json",
 		"cli-style:gallery": "bun ./bin/cli-style.js gallery",
 		"generate:adapters": "bun scripts/generate-adapters.js",
 		"package:binary": "scripts/package-binary.sh",
+		"prepack": "bun run build:types",
 		"prepare": "vp config --no-agent",
 		"smoke:binary": "./dist/bin/cli-style render status --plain < tests/fixtures/render/status-success.json",
 		"test:unit": "bun test"
@@ -43,6 +52,7 @@
 	},
 	"devDependencies": {
 		"@stylistic/eslint-plugin": "^5.10.0",
+		"typescript": "^7.0.2",
 		"vite": "npm:@voidzero-dev/vite-plus-core@0.2.8",
 		"vite-plus": "0.2.8"
 	},

@@ -7,7 +7,7 @@ on:
 
 jobs:
   test:
-    name: Unit tests
+    name: Tests and type checks
     runs-on: ubuntu-latest
 
     steps:
@@ -49,6 +49,12 @@ jobs:
 
       - name: Run tests
         run: bun run test:unit
+
+      - name: Check TypeScript declarations
+        run: bun run check:types
+
+      - name: Check packed TypeScript declarations
+        run: bun run check:packed-types
 
   publish-npm:
     name: Publish npm package

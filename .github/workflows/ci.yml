@@ -25,3 +25,9 @@ jobs:
 
       - name: Run tests
         run: bun run test:unit
+
+      - name: Check type declarations
+        run: bun run check:types
+
+      - name: Check packed type declarations
+        run: bun run check:packed-types
