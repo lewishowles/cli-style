@@ -2,6 +2,21 @@
 
 Shared terminal output styles for local tools, diagnostics, agent-facing reports, and package CLIs.
 
+```js
+import { createCliStyle, hint, status } from "@lewishowles/cli-style";
+
+const ui = createCliStyle();
+
+ui.print(status("success", "Ready to build", ui.options));
+ui.print(hint("The build will take a moment.", ui.options));
+
+await ui.spinner.run("Building", async () => {
+	await new Promise((resolve) => setTimeout(resolve, 1000));
+});
+```
+
+The package includes TypeScript declarations, so editors show typed signatures for `createCliStyle` and its methods with nothing extra to install.
+
 Use it directly from JavaScript, or call the same renderers from Bash, Python, and Swift through the `cli-style` binary.
 
 ## Requirements
@@ -810,6 +825,8 @@ Result types drive symbols, labels, priority, and semantic colour:
 | `failed`    | Failed    | `×`     | `x`   | `danger`  |
 
 Tone values used by public APIs include `info`, `success`, `warning`, `danger`, and `muted`.
+
+`foreground()` and `background()` accept these semantic colour names: `accent`, `background`, `border`, `danger`, `diffAddedBackground`, `diffAddedText`, `diffRemovedBackground`, `diffRemovedText`, `info`, `muted`, `panelText`, `success`, `surface`, `surfaceRaised`, `text`, and `warning`.
 
 The `muted` tone uses the same quiet style as the `ui.text` roles, including row labels and status details: grey on a dark or light theme unless `backgroundKnown` is false, and dim when the background is guessed or the theme is auto.
 
