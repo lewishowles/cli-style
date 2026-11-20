@@ -4,3 +4,5 @@ dist/
 build/
 coverage/
 adapters/swift/.build/
+__pycache__/
+*.pyc
