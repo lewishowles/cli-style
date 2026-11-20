@@ -9,6 +9,10 @@ import { stripAnsi } from "../../src/index.js";
 // Prefix emitted by the macOS `script` command before pseudo-terminal output.
 const pseudoTerminalPrefix = `^D${String.fromCharCode(8)}${String.fromCharCode(8)}`;
 
+// The longest each Python process may run before it is stopped, so a hung process fails its test
+// instead of blocking the whole suite.
+const pythonSpawnTimeout = 10_000;
+
 /**
  * Run a Python status render with optional terminal and environment inputs.
  *
@@ -57,6 +61,7 @@ function runPythonStatus(options = {}) {
 	return spawnSync("python3", ["-c", script], {
 		encoding: "utf8",
 		env: environment,
+		timeout: pythonSpawnTimeout,
 	});
 }
 
@@ -261,13 +266,14 @@ describe("Adapter smoke tests", () => {
 			],
 			{
 				encoding: "utf8",
+				timeout: pythonSpawnTimeout,
 			},
 		);
 
 		expect(result.status).toBe(0);
 		expect(result.stdout.trim()).toBe("OK Build passed 184 tests");
 		expect(result.stderr).toBe("");
-	});
+	}, 30000);
 
 	test("Python package re-exports generated renderer wrappers", () => {
 		const result = spawnSync(
@@ -283,6 +289,7 @@ describe("Adapter smoke tests", () => {
 			],
 			{
 				encoding: "utf8",
+				timeout: pythonSpawnTimeout,
 			},
 		);
 
@@ -290,7 +297,7 @@ describe("Adapter smoke tests", () => {
 		expect(result.stdout).toContain("[Build]");
 		expect(result.stdout).toContain("Data");
 		expect(result.stderr).toBe("");
-	});
+	}, 30000);
 
 	test("Python adapter preserves colour for a TTY caller", () => {
 		const result = runPythonStatus({
@@ -301,7 +308,7 @@ describe("Adapter smoke tests", () => {
 		expect(result.stdout).toContain("\u001b[");
 		expect(stripAnsi(result.stdout).trim()).toContain("Build passed 184 tests");
 		expect(result.stderr).toBe("");
-	});
+	}, 30000);
 
 	test("Python adapter keeps explicit colour controls authoritative", () => {
 		const cases = [
@@ -350,7 +357,7 @@ describe("Adapter smoke tests", () => {
 			expect(stripAnsi(result.stdout).trim()).toContain("Build passed 184 tests");
 			expect(result.stderr).toBe("");
 		}
-	});
+	}, 30000);
 
 	test("Python adapter keeps non-TTY output plain unless explicitly forced", () => {
 		const plainResult = runPythonStatus();
@@ -365,7 +372,7 @@ describe("Adapter smoke tests", () => {
 		expect(plainResult.stdout).not.toContain("\u001b[");
 		expect(forcedResult.status).toBe(0);
 		expect(forcedResult.stdout).toContain("\u001b[");
-	});
+	}, 30000);
 
 	test("Python package can be imported from cli-style adapter-path", () => {
 		const result = spawnSync(
@@ -373,7 +380,7 @@ describe("Adapter smoke tests", () => {
 			[
 				"-c",
 				[
-					"PYTHONPATH=\"$(bin/cli-style.js adapter-path python)\" python3 - <<'PY'",
+					"PYTHONPATH=\"$(bin/cli-style.js adapter-path python)\" exec python3 - <<'PY'",
 					"from cli_style import render",
 					"output = render('status', {'type': 'success', 'label': 'Build passed', 'detail': '184 tests'}, binary='./bin/cli-style.js', plain=True)",
 					"print(output)",
@@ -382,13 +389,14 @@ describe("Adapter smoke tests", () => {
 			],
 			{
 				encoding: "utf8",
+				timeout: pythonSpawnTimeout,
 			},
 		);
 
 		expect(result.status).toBe(0);
 		expect(result.stdout.trim()).toBe("OK Build passed 184 tests");
 		expect(result.stderr).toBe("");
-	});
+	}, 30000);
 
 	test("Python adapter-path returns the package directory", () => {
 		const result = spawnSync("bun", ["./bin/cli-style.js", "adapter-path", "python"], {
@@ -399,7 +407,7 @@ describe("Adapter smoke tests", () => {
 		expect(result.stdout.trim()).toContain("adapters/python");
 		expect(result.stdout.trim()).not.toContain("cli_style.py");
 		expect(result.stderr).toBe("");
-	});
+	}, 30000);
 
 	test("Python adapter convenience functions handle dynamic strings", () => {
 		const environment = {
@@ -432,6 +440,7 @@ describe("Adapter smoke tests", () => {
 			{
 				encoding: "utf8",
 				env: environment,
+				timeout: pythonSpawnTimeout,
 			},
 		);
 
@@ -449,7 +458,7 @@ describe("Adapter smoke tests", () => {
 		expect(lines[7]).toBe("\u001b[2mSource\u001b[0m  value");
 		expect(lines[8]).toBe("Saved --");
 		expect(result.stderr).toBe("");
-	});
+	}, 30000);
 
 	test("Python adapter table and row group functions render data", () => {
 		const result = spawnSync(
@@ -465,6 +474,7 @@ describe("Adapter smoke tests", () => {
 			],
 			{
 				encoding: "utf8",
+				timeout: pythonSpawnTimeout,
 			},
 		);
 
@@ -473,7 +483,7 @@ describe("Adapter smoke tests", () => {
 			["Name", "-----", "Build", "Name        cli-style", "Version     0.12.1"].join("\n"),
 		);
 		expect(result.stderr).toBe("");
-	});
+	}, 30000);
 
 	test("Python rows keep long values on one line and accept per-row Python options", () => {
 		const environment = {
@@ -499,6 +509,7 @@ describe("Adapter smoke tests", () => {
 			{
 				encoding: "utf8",
 				env: environment,
+				timeout: pythonSpawnTimeout,
 			},
 		);
 
@@ -518,7 +529,7 @@ describe("Adapter smoke tests", () => {
 			"\u001b[2mJavaScript\u001b[0m  short",
 		]);
 		expect(result.stderr).toBe("");
-	});
+	}, 30000);
 
 	test("Python adapter bullet list function renders flat and nested items", () => {
 		const result = spawnSync(
@@ -534,6 +545,7 @@ describe("Adapter smoke tests", () => {
 			],
 			{
 				encoding: "utf8",
+				timeout: pythonSpawnTimeout,
 			},
 		);
 
@@ -542,7 +554,7 @@ describe("Adapter smoke tests", () => {
 			["* Install dependencies", "* Run checks", "  * Review failures"].join("\n"),
 		);
 		expect(result.stderr).toBe("");
-	});
+	}, 30000);
 
 	test("Python adapter pattern convenience functions handle dynamic strings", () => {
 		const result = spawnSync(
@@ -561,6 +573,7 @@ describe("Adapter smoke tests", () => {
 			],
 			{
 				encoding: "utf8",
+				timeout: pythonSpawnTimeout,
 			},
 		);
 
@@ -579,7 +592,7 @@ describe("Adapter smoke tests", () => {
 		expect(output).toContain("Next step");
 		expect(output).toContain("$ scripts/setup.sh --check");
 		expect(result.stderr).toBe("");
-	});
+	}, 30000);
 
 	test("Python adapter falls back to sorted key/value lines when cli-style is unavailable", () => {
 		const result = spawnSync(
@@ -600,6 +613,7 @@ describe("Adapter smoke tests", () => {
 			],
 			{
 				encoding: "utf8",
+				timeout: pythonSpawnTimeout,
 			},
 		);
 
@@ -610,7 +624,7 @@ describe("Adapter smoke tests", () => {
 			"cli-style binary not found: /missing/cli-style",
 		]);
 		expect(result.stderr).toBe("");
-	});
+	}, 30000);
 
 	test("Swift adapter renders through cli-style render", () => {
 		const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));
