@@ -5,18 +5,26 @@ import { defaultWeightForTone } from "../theme/colours.js";
 const defaultTone = "info";
 
 /**
+ * Rendering options for an inline text span.
+ *
+ * @typedef {object} SpanOptions
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the span's colours.
+ * @property {string} [weight]
+ *     ANSI style; defaults to bold, or normal for the muted tone.
+ */
+
+/**
  * Render an inline text span.
  *
  * @param  {string}  value
  *     Text to render.
  * @param  {string}  tone
  *     Colour tone for the span.
- * @param  {object}  options
+ * @param  {SpanOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {string}  options.weight
- *     Optional ANSI style, defaulting to bold, or normal weight for the muted tone.
  * @returns  {string}
  *     Rendered span.
  */

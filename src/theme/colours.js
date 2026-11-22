@@ -19,11 +19,11 @@ export const colourTokens = {
 };
 
 // Resolved theme names accepted by the public rendering options.
-export const themes = {
+export const themes = /** @type {const} */ ({
 	AUTO: "auto",
 	DARK: "dark",
 	LIGHT: "light",
-};
+});
 
 const defaultBackground = "default-background";
 const defaultForeground = "default-foreground";
@@ -295,7 +295,10 @@ export function resolveColourValue(colour, options = {}) {
  *     Whether the theme can select a palette.
  */
 export function isTheme(theme) {
-	return Object.values(themes).includes(theme);
+	// The theme names as plain strings, so any string can be checked against them.
+	const themeValues = /** @type {string[]} */ (Object.values(themes));
+
+	return themeValues.includes(theme);
 }
 
 /**

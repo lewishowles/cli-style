@@ -5,16 +5,24 @@ import { chipColours } from "../theme/colours.js";
 const fallbackTone = "neutral";
 
 /**
+ * Rendering options for a compact label chip.
+ *
+ * @typedef {object} ChipOptions
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme: "dark" or "light" picks the chip colours, and "auto" leaves the chip unstyled.
+ */
+
+/**
  * Render a compact label chip.
  *
  * @param  {string}  label
  *     Label text to render.
  * @param  {string}  tone
  *     Chip tone to use.
- * @param  {object}  options
+ * @param  {ChipOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
  * @returns  {string}
  *     Rendered chip.
  */

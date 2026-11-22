@@ -1,14 +1,16 @@
 // Supported output profiles for terminal rendering.
-export const profiles = {
+export const profiles = /** @type {const} */ ({
 	AGENT: "agent",
 	CI: "ci",
 	DIAGNOSTIC: "diagnostic",
 	HUMAN: "human",
 	JSON: "json",
 	PLAIN: "plain",
-};
+});
 
-// Profile names accepted by public APIs and CLI flags.
+// Profile names accepted by public APIs and CLI flags, held as plain strings so isProfile
+// can check any input.
+/** @type {Set<string>} */
 const profileValues = new Set(Object.values(profiles));
 
 /**

@@ -2,7 +2,7 @@
 // `bun run check:types` checks the declarations in types/ and
 // `bun run check:packed-types` checks it against the packed package, as a
 // TypeScript user would install it.
-import { createCliStyle } from "@lewishowles/cli-style";
+import { chip, createCliStyle, span } from "@lewishowles/cli-style";
 
 // A plain, non-colour instance, set up with the same stream and environment
 // options a user would pass.
@@ -33,6 +33,20 @@ spinner.stop();
 const styled: string = ui.text("muted", "Done");
 
 ui.write(styled);
+
+// Chip and span accept their documented options, so editors can list and check them.
+chip("Ready", "success", { colour: true, theme: "dark" });
+span("Ready", "info", { colour: true, weight: "bold" });
+span("Ready", "info", { colour: true, theme: "light" });
+
+// @ts-expect-error A misspelt theme name is rejected.
+chip("Ready", "success", { colour: true, theme: "ligth" });
+
+// @ts-expect-error A misspelt chip option is rejected.
+chip("Ready", "success", { colur: true });
+
+// @ts-expect-error A misspelt span option is rejected.
+span("Ready", "info", { colur: true });
 
 // The task's own result, which spinner.run must pass through with its type.
 const result: Promise<number> = ui.spinner.run("Working", async () => width);
