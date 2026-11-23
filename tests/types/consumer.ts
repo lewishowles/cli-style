@@ -2,7 +2,15 @@
 // `bun run check:types` checks the declarations in types/ and
 // `bun run check:packed-types` checks it against the packed package, as a
 // TypeScript user would install it.
-import { chip, createCliStyle, span } from "@lewishowles/cli-style";
+import {
+	chip,
+	createCliStyle,
+	emptyState,
+	errorBlock,
+	hint,
+	span,
+	status,
+} from "@lewishowles/cli-style";
 
 // A plain, non-colour instance, set up with the same stream and environment
 // options a user would pass.
@@ -38,6 +46,10 @@ ui.write(styled);
 chip("Ready", "success", { colour: true, theme: "dark" });
 span("Ready", "info", { colour: true, weight: "bold" });
 span("Ready", "info", { colour: true, theme: "light" });
+status("passed", "Ready", { colour: true, label: "Done", theme: "dark", unicode: false });
+hint("Check the result", { icon: "?", wrapWidth: 40 });
+emptyState("No results", "Try again", { profile: "plain", unicode: false });
+errorBlock("Failed", ["Try again"], { accent: "warning", width: 40 });
 
 // @ts-expect-error A misspelt theme name is rejected.
 chip("Ready", "success", { colour: true, theme: "ligth" });
@@ -47,6 +59,18 @@ chip("Ready", "success", { colur: true });
 
 // @ts-expect-error A misspelt span option is rejected.
 span("Ready", "info", { colur: true });
+
+// @ts-expect-error A misspelt status option is rejected.
+status("passed", "Ready", { colur: true });
+
+// @ts-expect-error A misspelt hint option is rejected.
+hint("Check the result", { wrapWidht: 40 });
+
+// @ts-expect-error A misspelt empty-state option is rejected.
+emptyState("No results", "Try again", { uncode: false });
+
+// @ts-expect-error A misspelt error-block option is rejected.
+errorBlock("Failed", ["Try again"], { widht: 40 });
 
 // The task's own result, which spinner.run must pass through with its type.
 const result: Promise<number> = ui.spinner.run("Working", async () => width);

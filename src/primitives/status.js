@@ -4,20 +4,30 @@ import { getResultSymbol, getResultToken, resultTypes } from "../theme/results.j
 import { renderTextRole, textRoles } from "../theme/roles.js";
 
 /**
+ * Rendering options for a result status line.
+ *
+ * @typedef {object} StatusOptions
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {string} [label]
+ *     Text to show instead of the result type's label.
+ * @property {import("../shared-options.js").ProfileOption} [profile]
+ *     The output profile used for the detail text.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the status colours.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether Unicode symbols should be used.
+ */
+
+/**
  * Render a result status line.
  *
  * @param  {string}  resultType
  *     Result type to render.
  * @param  {string}  detail
  *     Optional detail text.
- * @param  {object}  options
+ * @param  {StatusOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {string}  options.label
- *     Optional text label override.
- * @param  {boolean}  options.unicode
- *     Whether Unicode symbols should be used.
  * @returns  {string}
  *     Rendered status line.
  */

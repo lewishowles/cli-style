@@ -2,6 +2,8 @@
  * Option types that several renderers share, described once so each renderer's options
  * type can reuse them.
  *
+ * @typedef {string | { light: string, dark: string }} AccentOption
+ *     The colour used for headings and titles: one colour, or a light and dark pair.
  * @typedef {boolean} ColourOption
  *     Whether ANSI colour is applied.
  * @typedef {keyof typeof import("./theme/colours.js").toneColours} ResultToneOption

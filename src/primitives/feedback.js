@@ -4,14 +4,64 @@ import { labelledLine } from "./labelled-line.js";
 import { panel } from "./panel.js";
 
 /**
+ * Rendering options for an informational hint.
+ *
+ * @typedef {object} HintOptions
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {string} [icon]
+ *     The icon shown before the Hint label; defaults to "i".
+ * @property {import("../shared-options.js").ProfileOption} [profile]
+ *     The output profile used for the hint text.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the hint text.
+ * @property {import("../shared-options.js").WidthOption} [width]
+ *     Total line width used to wrap the hint.
+ * @property {boolean} [wrap]
+ *     Whether the hint text wraps onto further lines.
+ * @property {import("../shared-options.js").WidthOption} [wrapWidth]
+ *     The column at which the hint text wraps; takes priority over width.
+ */
+
+/**
+ * Rendering options for an empty-state message.
+ *
+ * @typedef {object} EmptyStateOptions
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {import("../shared-options.js").ProfileOption} [profile]
+ *     The output profile used for the title.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the title.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether Unicode symbols should be used.
+ */
+
+/**
+ * Rendering options for a structured error block.
+ *
+ * @typedef {object} ErrorBlockOptions
+ * @property {import("../shared-options.js").AccentOption} [accent]
+ *     The accent colour for the panel title.
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {import("../shared-options.js").ProfileOption} [profile]
+ *     The output profile used for the panel.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the panel colours.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether Unicode symbols should be used.
+ * @property {import("../shared-options.js").WidthOption} [width]
+ *     Total panel width, including the left bar and padding; defaults to 80 columns.
+ */
+
+/**
  * Render an informational hint.
  *
  * @param  {string}  message
  *     Hint text.
- * @param  {object}  options
+ * @param  {HintOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
  * @returns  {string}
  *     Rendered hint.
  */
@@ -33,12 +83,8 @@ export function hint(message = "", options = {}) {
  *     Empty-state title.
  * @param  {string}  detail
  *     Optional supporting detail.
- * @param  {object}  options
+ * @param  {EmptyStateOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {boolean}  options.unicode
- *     Whether Unicode symbols should be used.
  * @returns  {string}
  *     Rendered empty state.
  */
@@ -65,10 +111,8 @@ export function emptyState(title = "No results", detail = "", options = {}) {
  *     Error title.
  * @param  {string[]}  lines
  *     Supporting error details.
- * @param  {object}  options
+ * @param  {ErrorBlockOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.unicode
- *     Whether Unicode symbols should be used.
  * @returns  {string}
  *     Rendered error block.
  */
