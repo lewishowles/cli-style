@@ -12,13 +12,52 @@ const placeholderSplitPattern = /(<[^>]+>|\[[^\]]+\])/u;
 const placeholderPattern = /^(?:<[^>]+>|\[[^\]]+\])$/u;
 
 /**
+ * One command or option described in a help section.
+ *
+ * @typedef {object} HelpRow
+ * @property {string} term
+ *     The command or option shown at the start of the row.
+ * @property {string} [description]
+ *     The explanation shown beside the term.
+ * @property {string} [annotation]
+ *     Extra context shown after the description.
+ */
+
+/**
+ * A labelled group of help rows.
+ *
+ * @typedef {object} HelpSection
+ * @property {string} heading
+ *     The heading shown above the rows.
+ * @property {HelpRow[]} [rows]
+ *     The commands or options shown in the group.
+ */
+
+/**
+ * Content shown on a command's help screen.
+ *
+ * @typedef {object} HelpContent
+ * @property {string} [title]
+ *     The command name shown at the top.
+ * @property {string} [tagline]
+ *     The brief description shown below the title.
+ * @property {string | string[]} [usage]
+ *     The usage commands shown before the sections.
+ * @property {HelpSection[]} [sections]
+ *     The labelled command and option groups.
+ * @property {string | string[]} [examples]
+ *     The example commands shown after the sections.
+ * @property {string} [hint]
+ *     The closing guidance shown after the examples.
+ */
+
+/**
  * Render a command's help screen with a title, usage, aligned sections, examples and a closing hint.
  *
- * @param  {object}  data
- *     The help content: `{ title, tagline, usage, sections, examples, hint }`, where each
- *     section is `{ heading, rows: [{ term, description, annotation }] }`.
- * @param  {object}  options
- *     Resolved profile, colour, accent, and terminal width.
+ * @param  {HelpContent}  data
+ *     The content shown on the help screen.
+ * @param  {Omit<import("./helpers.js").PatternOptions, "unicode">}  options
+ *     The profile, colour, accent, theme and terminal width used for the help screen.
  * @returns  {string|object}
  *     Help text with a blank line at each end, or the original data in JSON mode.
  */

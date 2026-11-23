@@ -3,21 +3,27 @@
 // `bun run check:packed-types` checks it against the packed package, as a
 // TypeScript user would install it.
 import {
+	agentTranscript,
 	auditFinding,
 	barChart,
 	bulletList,
 	chip,
 	commandResult,
+	compactDataTable,
 	confirmationResult,
 	createCliStyle,
 	diagnosticReport,
+	diffBlock,
 	divider,
 	emptyState,
 	errorBlock,
+	help as renderHelp,
 	hint,
 	labelledLine,
+	nextStepBlock,
 	panel,
 	progressBar,
+	quoteBlock,
 	row,
 	rowGroup,
 	sparkline,
@@ -106,6 +112,25 @@ diagnosticReport(
 		width: 80,
 	},
 );
+agentTranscript(
+	{ entries: [{ role: "tool", name: "Types", content: ["Passed"] }] },
+	{ colour: true },
+);
+compactDataTable(
+	{ columns: [{ key: "state", label: "State" }], rows: [{ state: "Ready" }] },
+	{ width: 40 },
+);
+diffBlock({ lines: [{ type: "added", text: "Ready", newLineNumber: 1 }] }, { colour: true });
+renderHelp(
+	{
+		title: "Example",
+		usage: "example --help",
+		sections: [{ heading: "Options", rows: [{ term: "--help" }] }],
+	},
+	{ width: 80 },
+);
+nextStepBlock({ next: "Review", commands: ["bun test"] }, { unicode: false });
+quoteBlock({ lines: ["Ready"], width: 40 }, { width: 80 });
 
 // @ts-expect-error A misspelt theme name is rejected.
 chip("Ready", "success", { colour: true, theme: "ligth" });
@@ -208,6 +233,33 @@ diagnosticReport({ checks: [{ name: "Types" }] }, { widht: 80 });
 
 // @ts-expect-error A diagnostic check must have a name.
 diagnosticReport({ checks: [{ result: "passed" }] });
+
+// @ts-expect-error A misspelt agent-transcript option is rejected.
+agentTranscript({ entries: [{ role: "user", content: "Ready" }] }, { colur: true });
+
+// @ts-expect-error An unknown transcript role is rejected.
+agentTranscript({ entries: [{ role: "operator", content: "Ready" }] });
+
+// @ts-expect-error A misspelt compact-data-table option is rejected.
+compactDataTable({}, { widht: 40 });
+
+// @ts-expect-error A misspelt diff-block option is rejected.
+diffBlock({ lines: [{ type: "added", text: "Ready" }] }, { colur: true });
+
+// @ts-expect-error An unknown diff line type is rejected.
+diffBlock({ lines: [{ type: "changed", text: "Ready" }] });
+
+// @ts-expect-error A misspelt help option is rejected.
+renderHelp({ title: "Example" }, { widht: 80 });
+
+// @ts-expect-error A help section needs a heading.
+renderHelp({ sections: [{ rows: [{ term: "--help" }] }] });
+
+// @ts-expect-error A misspelt next-step-block option is rejected.
+nextStepBlock({ next: "Review" }, { uncode: false });
+
+// @ts-expect-error A misspelt quote-block option is rejected.
+quoteBlock({ lines: ["Ready"] }, { widht: 80 });
 
 // The task's own result, which spinner.run must pass through with its type.
 const result: Promise<number> = ui.spinner.run("Working", async () => width);

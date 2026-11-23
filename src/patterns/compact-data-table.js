@@ -6,19 +6,25 @@ import { isNonEmptyString, isRecord, renderTitle } from "./helpers.js";
 const defaultTitle = "Data";
 
 /**
+ * Records and headings shown in a compact table.
+ *
+ * @typedef {object} CompactDataTableContent
+ * @property {import("../primitives/table.js").TableColumn[]} [columns]
+ *     The labelled columns shown in order.
+ * @property {import("../primitives/table.js").TableRow[]} [rows]
+ *     The records shown beneath the columns.
+ * @property {string} [summary]
+ *     The context shown above the table.
+ * @property {string} [title]
+ *     The heading shown above the table.
+ */
+
+/**
  * Render dense records with optional summary context.
  *
- * @param  {object}  data
+ * @param  {CompactDataTableContent}  data
  *     Structured table data.
- * @param  {object[]}  data.columns
- *     Table column keys and labels.
- * @param  {object[]}  data.rows
- *     Table records.
- * @param  {string}  data.summary
- *     Optional summary context.
- * @param  {string}  data.title
- *     Pattern title.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {object|string}
  *     Structured JSON input or rendered compact table.

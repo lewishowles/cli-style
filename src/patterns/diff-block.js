@@ -27,21 +27,37 @@ const diffLineTypes = {
 const backgroundProfiles = new Set([profiles.DIAGNOSTIC, profiles.HUMAN]);
 
 /**
+ * One marked line in a structured diff.
+ *
+ * @typedef {object} DiffLine
+ * @property {keyof typeof diffLineTypes} type
+ *     The change marker shown beside the text.
+ * @property {string} text
+ *     The text of the line, without its change marker.
+ * @property {number} [oldLineNumber]
+ *     The line number in the earlier version.
+ * @property {number} [newLineNumber]
+ *     The line number in the later version.
+ */
+
+/**
+ * Lines and optional context shown in a diff block.
+ *
+ * @typedef {object} DiffBlockContent
+ * @property {DiffLine[]} [lines]
+ *     The changed and surrounding lines.
+ * @property {string} [path]
+ *     The affected path shown above the lines.
+ * @property {string} [title]
+ *     The heading shown above the lines.
+ */
+
+/**
  * Render a structured diff block for human and agent output.
  *
- * @param  {object}  diff
+ * @param  {DiffBlockContent}  diff
  *     Structured diff input.
- * @param  {object[]}  diff.lines
- *     Structured diff lines.
- * @param  {number}  diff.lines[].oldLineNumber
- *     Optional caller-supplied old line number.
- * @param  {number}  diff.lines[].newLineNumber
- *     Optional caller-supplied new line number.
- * @param  {string}  diff.path
- *     Optional affected path.
- * @param  {string}  diff.title
- *     Optional block title.
- * @param  {object}  options
+ * @param  {Omit<import("./helpers.js").PatternOptions, "unicode" | "width">}  options
  *     Rendering options.
  * @returns  {object|string}
  *     Structured JSON input or rendered diff block.

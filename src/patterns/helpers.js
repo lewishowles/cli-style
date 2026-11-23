@@ -3,7 +3,7 @@ import { profiles } from "../profiles/profiles.js";
 import { renderTextRole, textRoles } from "../theme/roles.js";
 
 /**
- * Rendering options shared by the patterns, read by their titles, sections and status lines.
+ * Rendering options shared by pattern headings, tables, chips, text and status lines.
  *
  * @typedef {object} PatternOptions
  * @property {import("../shared-options.js").AccentOption} [accent]
@@ -17,7 +17,7 @@ import { renderTextRole, textRoles } from "../theme/roles.js";
  * @property {import("../shared-options.js").UnicodeOption} [unicode]
  *     Whether Unicode symbols should be used.
  * @property {import("../shared-options.js").WidthOption} [width]
- *     The output width in terminal columns for list sections and metadata rows.
+ *     The output width in terminal columns, used to wrap and fit the pattern's text.
  */
 
 /**

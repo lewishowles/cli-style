@@ -32,15 +32,33 @@ const fallbackRole = {
 const defaultTitle = "Agent transcript";
 
 /**
+ * One role-labelled exchange in a transcript.
+ *
+ * @typedef {object} TranscriptEntry
+ * @property {keyof typeof transcriptRoles} [role]
+ *     The participant role shown beside the content. An entry without one is labelled "Participant".
+ * @property {string} [name]
+ *     The participant name shown after the role.
+ * @property {string | string[]} content
+ *     The text shown for the exchange.
+ */
+
+/**
+ * Content shown as an agent transcript.
+ *
+ * @typedef {object} AgentTranscriptContent
+ * @property {TranscriptEntry[]} [entries]
+ *     The exchanges shown in order.
+ * @property {string} [title]
+ *     The heading shown above the exchanges.
+ */
+
+/**
  * Render role-labelled agent exchanges and tool output.
  *
- * @param  {object}  transcript
+ * @param  {AgentTranscriptContent}  transcript
  *     Structured transcript.
- * @param  {object[]}  transcript.entries
- *     Role-labelled transcript entries.
- * @param  {string}  transcript.title
- *     Transcript title.
- * @param  {object}  options
+ * @param  {Omit<import("./helpers.js").PatternOptions, "unicode" | "width">}  options
  *     Rendering options.
  * @returns  {object|string}
  *     Structured JSON input or rendered transcript.

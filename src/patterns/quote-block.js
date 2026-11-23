@@ -7,17 +7,24 @@ import { isNonEmptyString, isRecord, renderSection } from "./helpers.js";
 const defaultWidth = 66;
 
 /**
+ * Lines and optional heading shown as quoted output.
+ *
+ * @typedef {object} QuoteBlockContent
+ * @property {string[]} [lines]
+ *     The output lines, including any blank lines to preserve.
+ * @property {string} [title]
+ *     The heading shown above the output.
+ * @property {number} [width]
+ *     The total width, including the marker and its space. It takes the place of the width
+ *     option when both are given.
+ */
+
+/**
  * Render another program's output with a marker beside each line, under an optional heading.
  *
- * @param  {object}  quote
+ * @param  {QuoteBlockContent}  quote
  *     Quoted output to show.
- * @param  {string[]}  quote.lines
- *     Output lines, including any blank lines to preserve.
- * @param  {string}  quote.title
- *     Optional heading above the output.
- * @param  {number}  quote.width
- *     Optional total width, including the marker and its space.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options, such as the profile, Unicode support, and a fallback width.
  * @returns  {object|string}
  *     The quote unchanged for the json profile. Otherwise the marked lines as one string,

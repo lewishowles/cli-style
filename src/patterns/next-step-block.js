@@ -12,21 +12,27 @@ import {
 const defaultTitle = "Next step";
 
 /**
+ * The next action and its supporting context.
+ *
+ * @typedef {object} NextStepBlockContent
+ * @property {string[]} [alternatives]
+ *     Other actions the reader can take.
+ * @property {string[]} [commands]
+ *     Commands needed for the next action.
+ * @property {string} [next]
+ *     The primary action.
+ * @property {string} [reason]
+ *     The reason to take that action.
+ * @property {string} [title]
+ *     The heading shown above the action.
+ */
+
+/**
  * Render the first concrete follow-up action and supporting context.
  *
- * @param  {object}  nextStep
+ * @param  {NextStepBlockContent}  nextStep
  *     Structured next-step block.
- * @param  {string[]}  nextStep.alternatives
- *     Secondary actions.
- * @param  {string[]}  nextStep.commands
- *     Commands needed for the action.
- * @param  {string}  nextStep.next
- *     Primary next action.
- * @param  {string}  nextStep.reason
- *     Why the action is next.
- * @param  {string}  nextStep.title
- *     Pattern title.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {object|string}
  *     Structured JSON input or rendered next-step block.
