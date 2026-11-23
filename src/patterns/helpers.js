@@ -3,13 +3,31 @@ import { profiles } from "../profiles/profiles.js";
 import { renderTextRole, textRoles } from "../theme/roles.js";
 
 /**
+ * Rendering options shared by the patterns, read by their titles, sections and status lines.
+ *
+ * @typedef {object} PatternOptions
+ * @property {import("../shared-options.js").AccentOption} [accent]
+ *     The accent colour used for headings and titles.
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {import("../shared-options.js").ProfileOption} [profile]
+ *     The output profile used for the pattern.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for coloured text.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether Unicode symbols should be used.
+ * @property {import("../shared-options.js").WidthOption} [width]
+ *     The output width in terminal columns for list sections and metadata rows.
+ */
+
+/**
  * Join a primary label and optional detail.
  *
  * @param  {string}  label
  *     Primary label.
  * @param  {*}  detail
  *     Optional detail value.
- * @param  {object}  options
+ * @param  {PatternOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Combined detail text.
@@ -71,7 +89,7 @@ export function normaliseStringList(values) {
  *     Section title.
  * @param  {string[]}  lines
  *     Section content.
- * @param  {object}  options
+ * @param  {PatternOptions}  options
  *     Rendering options.
  * @param  {boolean}  listItems
  *     Whether to show each line as a bullet point, wrapped to the terminal
@@ -106,7 +124,7 @@ export function renderSection(title, lines, options, listItems = true) {
  *
  * @param  {string}  title
  *     Pattern title.
- * @param  {object}  options
+ * @param  {PatternOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered title.

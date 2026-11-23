@@ -3,10 +3,14 @@
 // `bun run check:packed-types` checks it against the packed package, as a
 // TypeScript user would install it.
 import {
+	auditFinding,
 	barChart,
 	bulletList,
 	chip,
+	commandResult,
+	confirmationResult,
 	createCliStyle,
+	diagnosticReport,
 	divider,
 	emptyState,
 	errorBlock,
@@ -22,6 +26,7 @@ import {
 	step,
 	stepProgress,
 	table,
+	taskSummary,
 } from "@lewishowles/cli-style";
 
 // A plain, non-colour instance, set up with the same stream and environment
@@ -91,6 +96,16 @@ barChart({ rows: [{ label: "Warnings", value: 2, tone: "warning" }], theme: "lig
 sparkline({ values: [1, 3, 2], width: 20, tone: "info", theme: "dark" });
 step("Review", "current", { colour: true, theme: "light", unicode: false });
 stepProgress({ steps: ["Plan", "Review"], current: 1, colour: true, theme: "dark" });
+commandResult({ command: "bun test", exitCode: 0, details: ["All checks passed"] }, { width: 80 });
+confirmationResult({ action: "Delete", item: "draft", state: "confirmed" }, { unicode: false });
+taskSummary({ task: "Review", completed: ["Checked types"] }, { width: 80 });
+auditFinding({ finding: "Missing label", evidence: ["Input has no label"] }, { width: 80 });
+diagnosticReport(
+	{ checks: [{ name: "Types", result: "passed" }], nextActions: ["Review"] },
+	{
+		width: 80,
+	},
+);
 
 // @ts-expect-error A misspelt theme name is rejected.
 chip("Ready", "success", { colour: true, theme: "ligth" });
@@ -160,6 +175,39 @@ step("Review", "current", { uncode: false });
 
 // @ts-expect-error A misspelt step-progress option is rejected.
 stepProgress({ steps: ["Plan", "Review"], currnet: 1 });
+
+// @ts-expect-error A misspelt command-result option is rejected.
+commandResult({ command: "bun test" }, { widht: 80 });
+
+// @ts-expect-error A misspelt command-result content field is rejected.
+commandResult({ exitcode: 0 });
+
+// @ts-expect-error A misspelt confirmation-result option is rejected.
+confirmationResult({ state: "confirmed" }, { uncode: false });
+
+// @ts-expect-error An unknown confirmation state is rejected.
+confirmationResult({ state: "confirmd" });
+
+// @ts-expect-error Confirmation results do not forward terminal width.
+confirmationResult({ state: "confirmed" }, { width: 80 });
+
+// @ts-expect-error A misspelt task-summary option is rejected.
+taskSummary({ task: "Review" }, { widht: 80 });
+
+// @ts-expect-error A misspelt task-summary content field is rejected.
+taskSummary({ completedd: ["Checked types"] });
+
+// @ts-expect-error A misspelt audit-finding option is rejected.
+auditFinding({ finding: "Missing label" }, { widht: 80 });
+
+// @ts-expect-error A misspelt audit-finding content field is rejected.
+auditFinding({ evidnce: ["Input has no label"] });
+
+// @ts-expect-error A misspelt diagnostic-report option is rejected.
+diagnosticReport({ checks: [{ name: "Types" }] }, { widht: 80 });
+
+// @ts-expect-error A diagnostic check must have a name.
+diagnosticReport({ checks: [{ result: "passed" }] });
 
 // The task's own result, which spinner.run must pass through with its type.
 const result: Promise<number> = ui.spinner.run("Working", async () => width);

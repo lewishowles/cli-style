@@ -33,21 +33,27 @@ const fallbackState = {
 const defaultTitle = "Confirmation result";
 
 /**
+ * Content shown for a confirmation outcome.
+ *
+ * @typedef {object} ConfirmationResultContent
+ * @property {string} [action]
+ *     The action requested or completed.
+ * @property {string} [detail]
+ *     Supporting outcome detail.
+ * @property {string} [item]
+ *     The affected item.
+ * @property {keyof typeof confirmationStates} [state]
+ *     The confirmation state shown beside the outcome.
+ * @property {string} [title]
+ *     The title shown above the outcome.
+ */
+
+/**
  * Render one confirmation workflow outcome.
  *
- * @param  {object}  confirmation
+ * @param  {ConfirmationResultContent}  confirmation
  *     Structured confirmation result.
- * @param  {string}  confirmation.action
- *     Action requested or completed.
- * @param  {string}  confirmation.detail
- *     Supporting outcome detail.
- * @param  {string}  confirmation.item
- *     Affected item.
- * @param  {string}  confirmation.state
- *     Confirmation state.
- * @param  {string}  confirmation.title
- *     Pattern title.
- * @param  {object}  options
+ * @param  {Omit<import("./helpers.js").PatternOptions, "width">}  options
  *     Rendering options.
  * @returns  {object|string}
  *     Structured JSON input or rendered confirmation result.

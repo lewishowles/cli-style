@@ -14,25 +14,31 @@ import {
 const defaultTitle = "Audit finding";
 
 /**
+ * Content shown for one audit finding.
+ *
+ * @typedef {object} AuditFindingContent
+ * @property {string[]} [evidence]
+ *     Evidence supporting the finding.
+ * @property {string} [finding]
+ *     A short summary of the finding.
+ * @property {string} [location]
+ *     The source location or affected area.
+ * @property {string} [recommendation]
+ *     The recommended action.
+ * @property {string[]} [references]
+ *     Supporting standards or documentation.
+ * @property {string} [result]
+ *     The result state shown beside the finding.
+ * @property {string} [title]
+ *     The title shown above the finding.
+ */
+
+/**
  * Render one audit finding with evidence and remediation guidance.
  *
- * @param  {object}  finding
+ * @param  {AuditFindingContent}  finding
  *     Structured audit finding.
- * @param  {string[]}  finding.evidence
- *     Evidence supporting the finding.
- * @param  {string}  finding.finding
- *     Finding summary.
- * @param  {string}  finding.location
- *     Source location or affected area.
- * @param  {string}  finding.recommendation
- *     Recommended remediation.
- * @param  {string[]}  finding.references
- *     Supporting standards or documentation.
- * @param  {string}  finding.result
- *     Semantic severity state.
- * @param  {string}  finding.title
- *     Pattern title.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {object|string}
  *     Structured JSON input or rendered audit finding.

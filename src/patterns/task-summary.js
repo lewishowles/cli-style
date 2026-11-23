@@ -14,23 +14,29 @@ import {
 const defaultTitle = "Task summary";
 
 /**
+ * Content shown in a task summary.
+ *
+ * @typedef {object} TaskSummaryContent
+ * @property {string[]} [completed]
+ *     Work that has been completed.
+ * @property {string[]} [remaining]
+ *     Work still to do.
+ * @property {string} [result]
+ *     The result state shown beside the task.
+ * @property {string} [summary]
+ *     A short supporting summary.
+ * @property {string} [task]
+ *     The task name.
+ * @property {string} [title]
+ *     The title shown above the summary.
+ */
+
+/**
  * Render completed and remaining work for one task.
  *
- * @param  {object}  summary
+ * @param  {TaskSummaryContent}  summary
  *     Structured task summary.
- * @param  {string[]}  summary.completed
- *     Completed work.
- * @param  {string[]}  summary.remaining
- *     Remaining work.
- * @param  {string}  summary.result
- *     Semantic result state.
- * @param  {string}  summary.summary
- *     Short supporting summary.
- * @param  {string}  summary.task
- *     Task name.
- * @param  {string}  summary.title
- *     Pattern title.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {object|string}
  *     Structured JSON input or rendered task summary.

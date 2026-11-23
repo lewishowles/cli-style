@@ -7,24 +7,60 @@ import { formatLabel, isNonEmptyString, isRecord, renderSection, renderTitle } f
 const defaultTitle = "Diagnostic report";
 
 /**
+ * One check shown in a diagnostic report.
+ *
+ * @typedef {object} DiagnosticCheck
+ * @property {string} [detail]
+ *     Additional information shown after the name.
+ * @property {string} name
+ *     The check name. A check without a name is left out.
+ * @property {string} [result]
+ *     The result state shown beside the check.
+ */
+
+/**
+ * One finding shown in a diagnostic report.
+ *
+ * @typedef {object} DiagnosticFinding
+ * @property {string} message
+ *     The finding text. A finding without a message is left out.
+ * @property {string} [result]
+ *     The result state shown beside the finding.
+ */
+
+/**
+ * One skipped check shown in a diagnostic report.
+ *
+ * @typedef {object} DiagnosticSkippedCheck
+ * @property {string} name
+ *     The skipped check name. An entry without a name is left out.
+ * @property {string} [reason]
+ *     The reason shown after the name.
+ */
+
+/**
+ * Content shown in a diagnostic report.
+ *
+ * @typedef {object} DiagnosticReportContent
+ * @property {DiagnosticCheck[]} [checks]
+ *     Completed checks to show.
+ * @property {DiagnosticFinding[]} [findings]
+ *     Findings to show.
+ * @property {string[]} [nextActions]
+ *     Follow-up actions shown in order.
+ * @property {DiagnosticSkippedCheck[]} [skippedChecks]
+ *     Checks that did not run.
+ * @property {string} [title]
+ *     The title shown above the report.
+ */
+
+/**
  * Render check summaries, findings, skipped checks, and next actions.
  *
- * @param  {object}  report
+ * @param  {DiagnosticReportContent}  report
  *     Structured diagnostic report.
- * @param  {object[]}  report.checks
- *     Checks with a name, result, and optional detail.
- * @param  {object[]}  report.findings
- *     Findings with a result and message.
- * @param  {string[]}  report.nextActions
- *     Ordered follow-up actions.
- * @param  {object[]}  report.skippedChecks
- *     Skipped checks with a name and optional reason.
- * @param  {string}  report.title
- *     Report title.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
- * @param  {string}  options.profile
- *     Active output profile.
  * @returns  {object|string}
  *     Structured JSON input or rendered diagnostic text.
  */

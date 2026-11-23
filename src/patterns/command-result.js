@@ -14,25 +14,31 @@ import {
 const defaultTitle = "Command result";
 
 /**
+ * Content shown in a command result.
+ *
+ * @typedef {object} CommandResultContent
+ * @property {string} [command]
+ *     The executed command.
+ * @property {string[]} [details]
+ *     Supporting result details.
+ * @property {string} [duration]
+ *     The human-readable command duration.
+ * @property {number} [exitCode]
+ *     The command exit code.
+ * @property {string} [result]
+ *     The result state shown beside the summary.
+ * @property {string} [summary]
+ *     A short outcome summary.
+ * @property {string} [title]
+ *     The title shown above the result.
+ */
+
+/**
  * Render one command outcome with metadata and supporting details.
  *
- * @param  {object}  result
+ * @param  {CommandResultContent}  result
  *     Structured command result.
- * @param  {string}  result.command
- *     Executed command.
- * @param  {string[]}  result.details
- *     Supporting result details.
- * @param  {string}  result.duration
- *     Human-readable command duration.
- * @param  {number}  result.exitCode
- *     Command exit code.
- * @param  {string}  result.result
- *     Semantic result state.
- * @param  {string}  result.summary
- *     Short outcome summary.
- * @param  {string}  result.title
- *     Pattern title.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {object|string}
  *     Structured JSON input or rendered command result.
