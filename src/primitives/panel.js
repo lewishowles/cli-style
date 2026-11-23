@@ -18,26 +18,40 @@ const minimumWidth = 6;
 const defaultTone = "info";
 
 /**
+ * @typedef {Exclude<keyof typeof import("../theme/colours.js").panelColours, "background" | "border" | "body">} PanelToneOption
+ *     A panel tone, such as "info" or "danger", which sets the colour of a panel's left edge.
+ */
+
+/**
+ * Options for a grouped panel.
+ *
+ * @typedef {object} PanelOptions
+ * @property {import("../shared-options.js").AccentOption} [accent]
+ *     The accent colour for the title.
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {string[]} [lines]
+ *     The lines shown inside the panel. Longer lines wrap to fit.
+ * @property {import("../shared-options.js").ProfileOption} [profile]
+ *     The output profile used for the panel.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the panel colours.
+ * @property {string} [title]
+ *     An optional heading shown above the lines.
+ * @property {PanelToneOption} [tone]
+ *     The colour of the panel's left edge. Defaults to info.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether Unicode symbols should be used.
+ * @property {import("../shared-options.js").WidthOption} [width]
+ *     Total panel width, including the left bar and padding; defaults to 80 columns.
+ *     Widths below 6 are raised to 6, which leaves room for one character of content.
+ */
+
+/**
  * Render a grouped block with a semantic left accent.
  *
- * @param  {object}  options
+ * @param  {PanelOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {string[]}  options.lines
- *     Content lines to render.
- * @param  {number}  options.width
- *     Total panel width, including the accent and padding. Defaults to 80 columns.
- *     Widths below 6 are raised to 6, which leaves room for one character of content.
- *     Longer lines wrap to fit.
- * @param  {string}  options.profile
- *     Active output profile.
- * @param  {string}  options.title
- *     Optional panel title.
- * @param  {string}  options.tone
- *     Semantic accent tone.
- * @param  {boolean}  options.unicode
- *     Whether Unicode symbols should be used.
  * @returns  {string}
  *     Rendered panel.
  */

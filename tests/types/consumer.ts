@@ -11,10 +11,12 @@ import {
 	errorBlock,
 	hint,
 	labelledLine,
+	panel,
 	row,
 	rowGroup,
 	span,
 	status,
+	table,
 } from "@lewishowles/cli-style";
 
 // A plain, non-colour instance, set up with the same stream and environment
@@ -62,6 +64,12 @@ labelledLine("Note", "Check the result", {
 	wrapWidth: 40,
 });
 row("State", "Ready", { profile: "human", result: "passed", unicode: false, wrapWidth: 40 });
+panel({ lines: ["Ready"], title: "Status", tone: "info", accent: "warning", width: 40 });
+table({
+	columns: [{ key: "state", label: "State", maxWidth: 12, overflow: "wrap" }],
+	rows: [{ state: "Ready" }],
+	width: 40,
+});
 rowGroup({
 	colour: true,
 	labelWidth: 8,
@@ -100,6 +108,15 @@ labelledLine("Note", "Check the result", { wrapWidht: 40 });
 
 // @ts-expect-error A misspelt row option is rejected.
 row("State", "Ready", { uncode: false });
+
+// @ts-expect-error A misspelt panel option is rejected.
+panel({ lines: ["Ready"], widht: 40 });
+
+// @ts-expect-error A panel body colour is not a panel tone.
+panel({ tone: "body" });
+
+// @ts-expect-error A misspelt table option is rejected.
+table({ columns: [{ key: "state", label: "State" }], rows: [{ state: "Ready" }], widht: 40 });
 
 // @ts-expect-error A misspelt row-group entry option is rejected.
 rowGroup({ rows: [{ label: "State", value: "Ready", seprator: ": " }] });

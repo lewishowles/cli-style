@@ -6,22 +6,53 @@ import { renderTextRole, textRoles } from "../theme/roles.js";
 const columnSeparator = "  ";
 
 /**
+ * A labelled column with an optional width cap.
+ *
+ * @typedef {object} TableColumn
+ * @property {string} key
+ *     The field to read from each row.
+ * @property {string} label
+ *     The column heading, also used as the label in the narrow layout.
+ * @property {number} [maxWidth]
+ *     The widest the column may grow, in characters.
+ * @property {"wrap" | "truncate"} [overflow]
+ *     How values wider than maxWidth show: "truncate" (the default) cuts them short
+ *     with an ellipsis, and "wrap" moves the rest onto further lines.
+ */
+
+/**
+ * A table record whose fields are read by column key.
+ *
+ * @typedef {Record<string, unknown>} TableRow
+ */
+
+/**
+ * Options for a table with a narrow-width fallback.
+ *
+ * @typedef {object} TableOptions
+ * @property {import("../shared-options.js").AccentOption} [accent]
+ *     The accent colour for the column headings.
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {TableColumn[]} [columns]
+ *     The columns to show, in order.
+ * @property {import("../shared-options.js").ProfileOption} [profile]
+ *     The output profile used for table text.
+ * @property {TableRow[]} [rows]
+ *     The records to show.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for table text.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether Unicode rule characters should be used.
+ * @property {import("../shared-options.js").WidthOption} [width]
+ *     Available output width.
+ */
+
+/**
  * Render tabular data with a narrow-width key/value fallback.
  *
- * @param  {object}  options
+ * @param  {TableOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {object[]}  options.columns
- *     Column keys and labels. A column may set maxWidth to cap its width,
- *     with overflow ('truncate', the default, or 'wrap') controlling how
- *     values beyond that width render.
- * @param  {object[]}  options.rows
- *     Table records.
- * @param  {boolean}  options.unicode
- *     Whether Unicode rule characters should be used.
- * @param  {number}  options.width
- *     Available output width.
  * @returns  {string}
  *     Rendered table.
  */

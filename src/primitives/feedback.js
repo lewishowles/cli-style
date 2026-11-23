@@ -40,19 +40,8 @@ import { panel } from "./panel.js";
 /**
  * Rendering options for a structured error block.
  *
- * @typedef {object} ErrorBlockOptions
- * @property {import("../shared-options.js").AccentOption} [accent]
- *     The accent colour for the panel title.
- * @property {import("../shared-options.js").ColourOption} [colour]
- *     Whether ANSI colour should be applied.
- * @property {import("../shared-options.js").ProfileOption} [profile]
- *     The output profile used for the panel.
- * @property {import("../shared-options.js").ThemeOption} [theme]
- *     The terminal theme used for the panel colours.
- * @property {import("../shared-options.js").UnicodeOption} [unicode]
- *     Whether Unicode symbols should be used.
- * @property {import("../shared-options.js").WidthOption} [width]
- *     Total panel width, including the left bar and padding; defaults to 80 columns.
+ * @typedef {Omit<import("./panel.js").PanelOptions, "lines" | "title" | "tone">} ErrorBlockOptions
+ *     The panel options, except the title, lines and tone, which the error block sets itself.
  */
 
 /**
