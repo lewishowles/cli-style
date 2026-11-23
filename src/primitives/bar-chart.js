@@ -5,18 +5,38 @@ import { chartColours } from "../theme/colours.js";
 const defaultWidth = 20;
 
 /**
+ * One labelled value in a bar chart.
+ *
+ * @typedef {object} BarChartRow
+ * @property {string} label
+ *     The label shown beside the bar.
+ * @property {"warning"} [tone]
+ *     Mark a non-negative bar as a warning.
+ * @property {number} value
+ *     The value used to scale the bar.
+ */
+
+/**
+ * Options for a chart with a shared bar scale.
+ *
+ * @typedef {object} BarChartOptions
+ * @property {number} [barWidth]
+ *     The number of characters used by the largest bar.
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {BarChartRow[]} [rows]
+ *     The labelled values to render.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for chart colours.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether Unicode bar characters should be used.
+ */
+
+/**
  * Render multiple labelled values against a shared scale.
  *
- * @param  {object}  options
+ * @param  {BarChartOptions}  options
  *     Rendering options.
- * @param  {number}  options.barWidth
- *     Number of characters used by the largest bar.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {object[]}  options.rows
- *     Labelled numeric values to render.
- * @param  {boolean}  options.unicode
- *     Whether Unicode bar characters should be used.
  * @returns  {string}
  *     Rendered bar chart.
  */

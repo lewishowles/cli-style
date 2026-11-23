@@ -18,18 +18,42 @@ const currentToken = {
 };
 
 /**
+ * Options shared by a single step and an ordered sequence of steps.
+ *
+ * @typedef {object} StepOptions
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the step symbol.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether Unicode symbols should be used.
+ */
+
+/**
+ * The step labels and current position for an ordered sequence of steps.
+ *
+ * @typedef {object} StepSequence
+ * @property {number} [current]
+ *     The zero-based position of the current step.
+ * @property {string[]} [steps]
+ *     The step labels in order.
+ */
+
+/**
+ * Options for an ordered sequence of steps.
+ *
+ * @typedef {StepOptions & StepSequence} StepProgressOptions
+ */
+
+/**
  * Render one labelled step state.
  *
  * @param  {string}  label
  *     Step label.
  * @param  {string}  state
  *     Step state or result type.
- * @param  {object}  options
+ * @param  {StepOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {boolean}  options.unicode
- *     Whether Unicode symbols should be used.
  * @returns  {string}
  *     Rendered step.
  */
@@ -49,12 +73,8 @@ export function step(label = "", state = stepStates.PENDING, options = {}) {
 /**
  * Render an ordered sequence with inferred states and explicit counts.
  *
- * @param  {object}  options
+ * @param  {StepProgressOptions}  options
  *     Rendering options.
- * @param  {number}  options.current
- *     Zero-based current step index.
- * @param  {string[]}  options.steps
- *     Ordered step labels.
  * @returns  {string}
  *     Rendered step progress.
  */

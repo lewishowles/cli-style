@@ -11,22 +11,30 @@ const defaultTone = "success";
 const defaultMaximum = 100;
 
 /**
+ * Options for a single progress bar.
+ *
+ * @typedef {object} ProgressBarOptions
+ * @property {number} [barWidth]
+ *     The number of characters used by the bar.
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {number} [max]
+ *     The maximum progress value.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the bar colours.
+ * @property {import("../shared-options.js").ResultToneOption} [tone]
+ *     The colour of completed progress.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether Unicode bar characters should be used.
+ * @property {number} [value]
+ *     The current progress value.
+ */
+
+/**
  * Render a single value against a maximum.
  *
- * @param  {object}  options
+ * @param  {ProgressBarOptions}  options
  *     Rendering options.
- * @param  {number}  options.barWidth
- *     Number of characters used by the bar.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {number}  options.max
- *     Maximum progress value.
- * @param  {string}  options.tone
- *     Semantic colour tone for completed progress.
- * @param  {boolean}  options.unicode
- *     Whether Unicode bar characters should be used.
- * @param  {number}  options.value
- *     Current progress value.
  * @returns  {string}
  *     Rendered progress bar.
  */

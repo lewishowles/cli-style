@@ -3,6 +3,7 @@
 // `bun run check:packed-types` checks it against the packed package, as a
 // TypeScript user would install it.
 import {
+	barChart,
 	bulletList,
 	chip,
 	createCliStyle,
@@ -12,10 +13,14 @@ import {
 	hint,
 	labelledLine,
 	panel,
+	progressBar,
 	row,
 	rowGroup,
+	sparkline,
 	span,
 	status,
+	step,
+	stepProgress,
 	table,
 } from "@lewishowles/cli-style";
 
@@ -81,6 +86,11 @@ bulletList(["First", { text: "Second", items: ["Nested"] }], {
 	width: 40,
 });
 divider({ colour: true, dividerWidth: 40, label: "Details", theme: "light" });
+progressBar({ barWidth: 20, colour: true, max: 100, theme: "dark", tone: "success", value: 50 });
+barChart({ rows: [{ label: "Warnings", value: 2, tone: "warning" }], theme: "light" });
+sparkline({ values: [1, 3, 2], width: 20, tone: "info", theme: "dark" });
+step("Review", "current", { colour: true, theme: "light", unicode: false });
+stepProgress({ steps: ["Plan", "Review"], current: 1, colour: true, theme: "dark" });
 
 // @ts-expect-error A misspelt theme name is rejected.
 chip("Ready", "success", { colour: true, theme: "ligth" });
@@ -132,6 +142,24 @@ bulletList(["First"], { wrapWidht: 40 });
 
 // @ts-expect-error A misspelt divider option is rejected.
 divider({ dividerWidht: 40 });
+
+// @ts-expect-error A misspelt progress-bar option is rejected.
+progressBar({ barWidht: 20 });
+
+// @ts-expect-error A misspelt bar-chart option is rejected.
+barChart({ rows: [{ label: "Warnings", value: 2 }], barWidht: 20 });
+
+// @ts-expect-error A bar chart only reads the warning tone.
+barChart({ rows: [{ label: "Warnings", value: 2, tone: "danger" }] });
+
+// @ts-expect-error A misspelt sparkline option is rejected.
+sparkline({ values: [1, 3, 2], widht: 20 });
+
+// @ts-expect-error A misspelt step option is rejected.
+step("Review", "current", { uncode: false });
+
+// @ts-expect-error A misspelt step-progress option is rejected.
+stepProgress({ steps: ["Plan", "Review"], currnet: 1 });
 
 // The task's own result, which spinner.run must pass through with its type.
 const result: Promise<number> = ui.spinner.run("Working", async () => width);

@@ -14,22 +14,30 @@ const unicodeSymbols = "▁▂▃▄▅▆▇█";
 const asciiSymbols = "._-:=+*#";
 
 /**
+ * Options for a compact numeric trend.
+ *
+ * @typedef {object} SparklineOptions
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {string} [label]
+ *     The label shown before the trend.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the trend colour.
+ * @property {import("../shared-options.js").ResultToneOption} [tone]
+ *     The colour of the trend.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether graduated Unicode characters should be used.
+ * @property {number[]} [values]
+ *     The finite numeric values in time order.
+ * @property {number} [width]
+ *     The maximum number of plotted samples.
+ */
+
+/**
  * Render a compact trend with stable numeric context.
  *
- * @param  {object}  options
+ * @param  {SparklineOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {string}  options.label
- *     Optional trend label.
- * @param  {string}  options.tone
- *     Semantic colour tone for the trend.
- * @param  {boolean}  options.unicode
- *     Whether graduated Unicode characters should be used.
- * @param  {number[]}  options.values
- *     Finite numeric values in time order.
- * @param  {number}  options.width
- *     Maximum number of plotted samples.
  * @returns  {string}
  *     Rendered sparkline, or an empty string for unusable values.
  */
