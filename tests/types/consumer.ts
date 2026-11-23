@@ -3,11 +3,16 @@
 // `bun run check:packed-types` checks it against the packed package, as a
 // TypeScript user would install it.
 import {
+	bulletList,
 	chip,
 	createCliStyle,
+	divider,
 	emptyState,
 	errorBlock,
 	hint,
+	labelledLine,
+	row,
+	rowGroup,
 	span,
 	status,
 } from "@lewishowles/cli-style";
@@ -50,6 +55,24 @@ status("passed", "Ready", { colour: true, label: "Done", theme: "dark", unicode:
 hint("Check the result", { icon: "?", wrapWidth: 40 });
 emptyState("No results", "Try again", { profile: "plain", unicode: false });
 errorBlock("Failed", ["Try again"], { accent: "warning", width: 40 });
+labelledLine("Note", "Check the result", {
+	colour: true,
+	theme: "dark",
+	tone: "info",
+	wrapWidth: 40,
+});
+row("State", "Ready", { profile: "human", result: "passed", unicode: false, wrapWidth: 40 });
+rowGroup({
+	colour: true,
+	labelWidth: 8,
+	rows: [{ label: "State", result: "passed", value: "Ready", wrap: false }],
+});
+bulletList(["First", { text: "Second", items: ["Nested"] }], {
+	profile: "plain",
+	unicode: false,
+	width: 40,
+});
+divider({ colour: true, dividerWidth: 40, label: "Details", theme: "light" });
 
 // @ts-expect-error A misspelt theme name is rejected.
 chip("Ready", "success", { colour: true, theme: "ligth" });
@@ -71,6 +94,27 @@ emptyState("No results", "Try again", { uncode: false });
 
 // @ts-expect-error A misspelt error-block option is rejected.
 errorBlock("Failed", ["Try again"], { widht: 40 });
+
+// @ts-expect-error A misspelt labelled-line option is rejected.
+labelledLine("Note", "Check the result", { wrapWidht: 40 });
+
+// @ts-expect-error A misspelt row option is rejected.
+row("State", "Ready", { uncode: false });
+
+// @ts-expect-error A misspelt row-group entry option is rejected.
+rowGroup({ rows: [{ label: "State", value: "Ready", seprator: ": " }] });
+
+// @ts-expect-error A row group's shared width replaces each entry's labelWidth.
+rowGroup({ rows: [{ label: "State", labelWidth: 8, value: "Ready" }] });
+
+// @ts-expect-error A row group's result is set per row.
+rowGroup({ result: "passed", rows: [{ label: "State", value: "Ready" }] });
+
+// @ts-expect-error A misspelt bullet-list option is rejected.
+bulletList(["First"], { wrapWidht: 40 });
+
+// @ts-expect-error A misspelt divider option is rejected.
+divider({ dividerWidht: 40 });
 
 // The task's own result, which spinner.run must pass through with its type.
 const result: Promise<number> = ui.spinner.run("Working", async () => width);

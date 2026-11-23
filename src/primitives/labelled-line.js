@@ -9,26 +9,34 @@ const defaultColour = "info";
 const messageSeparator = " ";
 
 /**
+ * Rendering options for a labelled line.
+ *
+ * @typedef {object} LabelledLineOptions
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {string} [icon]
+ *     An icon shown before the label.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the prefix colour.
+ * @property {string} [tone]
+ *     The colour token for the icon and label; defaults to "info".
+ * @property {import("../shared-options.js").WidthOption} [width]
+ *     Total line width used to calculate the message width.
+ * @property {boolean} [wrap]
+ *     Set to false to keep the message on one line instead of wrapping it.
+ * @property {import("../shared-options.js").WidthOption} [wrapWidth]
+ *     The column width at which the message wraps; takes priority over width.
+ */
+
+/**
  * Render an icon, label, and message as one wrapped line.
  *
  * @param  {string}  label
  *     Label shown before the message; omit for an unlabelled line.
  * @param  {string}  message
  *     Message text.
- * @param  {object}  options
+ * @param  {LabelledLineOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {string}  options.icon
- *     Optional icon shown before the label.
- * @param  {string}  options.tone
- *     Colour token for the icon and label when colour is enabled; defaults to "info".
- * @param  {number}  options.width
- *     Total line width; the message width is this minus the label and separator.
- * @param  {boolean}  options.wrap
- *     Set to false to keep the message on one line instead of wrapping it.
- * @param  {number}  options.wrapWidth
- *     Column width at which the message wraps onto a new line.
  * @returns  {string}
  *     Rendered labelled line.
  */

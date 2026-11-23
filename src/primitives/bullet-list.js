@@ -2,17 +2,33 @@ import { wrapText } from "../formatters/wrap.js";
 import { getBulletSymbol } from "../theme/bullets.js";
 
 /**
+ * An item in a bullet list, optionally containing nested items.
+ *
+ * @typedef {string | {text: string, items?: BulletItem[]}} BulletItem
+ */
+
+/**
+ * Rendering options for a bullet list.
+ *
+ * @typedef {object} BulletListOptions
+ * @property {import("../shared-options.js").ProfileOption} [profile]
+ *     The output profile used to choose bullet symbols.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether Unicode bullet symbols should be used.
+ * @property {import("../shared-options.js").WidthOption} [width]
+ *     Total line width used to calculate the available item width.
+ * @property {import("../shared-options.js").WidthOption} [wrapWidth]
+ *     The explicit text width for each item; takes priority over width.
+ */
+
+/**
  * Render items as a bullet list, wrapping each item's text beside its bullet.
  *
- * @param  {object[]}  items
+ * @param  {BulletItem[]}  items
  *     Item text, or `{ text, items }` for an item with nested items. Empty and
  *     malformed items are skipped.
- * @param  {object}  options
+ * @param  {BulletListOptions}  options
  *     Rendering and wrapping options.
- * @param  {number}  options.width
- *     Total line width used to calculate the available item width.
- * @param  {number}  options.wrapWidth
- *     Explicit text width for each item.
  * @returns  {string}
  *     Rendered bullet list, or an empty string when no usable items exist.
  */

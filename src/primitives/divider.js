@@ -10,22 +10,30 @@ const defaultCharacter = "-";
 const defaultColour = "border";
 
 /**
+ * Rendering options for a horizontal divider.
+ *
+ * @typedef {object} DividerOptions
+ * @property {string} [character]
+ *     The character to repeat.
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {string} [dividerColour]
+ *     The colour token for the divider.
+ * @property {import("../shared-options.js").WidthOption} [dividerWidth]
+ *     The divider width in columns.
+ * @property {string} [label]
+ *     An optional label shown before the divider line.
+ * @property {string} [labelColour]
+ *     The colour token for the label.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the divider colours.
+ */
+
+/**
  * Render a horizontal divider.
  *
- * @param  {object}  options
+ * @param  {DividerOptions}  options
  *     Rendering options.
- * @param  {string}  options.character
- *     Character to repeat.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {string}  options.dividerColour
- *     Colour token for the divider.
- * @param  {number}  options.dividerWidth
- *     Divider width.
- * @param  {string}  options.label
- *     Optional label to render before the divider line.
- * @param  {string}  options.labelColour
- *     Colour token for the label.
  * @returns  {string}
  *     Rendered divider.
  */

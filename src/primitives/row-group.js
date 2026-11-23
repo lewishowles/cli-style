@@ -3,14 +3,25 @@ import { getResultSymbol } from "../theme/results.js";
 import { row } from "./row.js";
 
 /**
+ * A row entry with its own rendering options. labelWidth is left out because
+ * the group sets one shared label width for every row.
+ *
+ * @typedef {Omit<import("./row.js").RowOptions, "labelWidth"> & {label: string, value?: string}} RowGroupEntry
+ */
+
+/**
+ * Rendering options shared by a group of rows. Group options apply to every
+ * row. result is set per row because the shared label width only counts each
+ * row's own result symbol.
+ *
+ * @typedef {Omit<import("./row.js").RowOptions, "result"> & {rows?: RowGroupEntry[]}} RowGroupOptions
+ */
+
+/**
  * Render related labelled values against a shared label width.
  *
- * @param  {object}  options
+ * @param  {RowGroupOptions}  options
  *     Rendering options.
- * @param  {number}  options.labelWidth
- *     Optional minimum label width.
- * @param  {object[]}  options.rows
- *     Labelled values to render.
  * @returns  {string}
  *     Rendered row group.
  */

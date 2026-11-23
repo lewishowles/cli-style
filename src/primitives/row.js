@@ -13,34 +13,46 @@ const defaultWrapWidth = 64;
 const minimumWrapWidth = 10;
 
 /**
+ * Rendering options for a labelled value row.
+ *
+ * @typedef {object} RowOptions
+ * @property {import("../shared-options.js").ColourOption} [colour]
+ *     Whether ANSI colour should be applied.
+ * @property {string} [labelColour]
+ *     The colour token for the label.
+ * @property {import("../shared-options.js").WidthOption} [labelWidth]
+ *     Minimum label width before the separator.
+ * @property {import("../shared-options.js").ProfileOption} [profile]
+ *     The output profile; json and plain turn off the dimmed label colour used
+ *     when neither labelColour nor result is set.
+ * @property {string} [result]
+ *     A result state whose symbol and colour appear with the row.
+ * @property {string} [separator]
+ *     Text between the label and value.
+ * @property {import("../shared-options.js").ThemeOption} [theme]
+ *     The terminal theme used for the row colours.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode]
+ *     Whether Unicode result symbols should be used.
+ * @property {string} [valueColour]
+ *     The colour token for the value.
+ * @property {import("../shared-options.js").WidthOption} [width]
+ *     Total row width used to calculate the available value width. When a long
+ *     label leaves less than the minimum wrap width, the value stays on one line.
+ * @property {boolean} [wrap]
+ *     Set to false to keep the value on one line instead of wrapping it.
+ * @property {import("../shared-options.js").WidthOption} [wrapWidth]
+ *     The column width at which the value wraps; takes priority over width.
+ */
+
+/**
  * Render a labelled value row.
  *
  * @param  {string}  label
  *     Label text to render.
  * @param  {string}  value
  *     Value text to render.
- * @param  {object}  options
+ * @param  {RowOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {string}  options.labelColour
- *     Colour token for the label.
- * @param  {number}  options.labelWidth
- *     Minimum label width before the separator.
- * @param  {string}  options.result
- *     Optional semantic result state for the row.
- * @param  {string}  options.separator
- *     Text between label and value.
- * @param  {string}  options.valueColour
- *     Optional colour token for the value.
- * @param  {number}  options.width
- *     Total row width used to calculate the available value width. When a
- *     long label leaves less than the minimum wrap width, the value renders
- *     unwrapped on one line instead of wrapping.
- * @param  {boolean}  options.wrap
- *     Set to false to keep the value on one line instead of wrapping it.
- * @param  {number}  options.wrapWidth
- *     Column width at which a value wraps onto a new line.
  * @returns  {string}
  *     Rendered row.
  */
