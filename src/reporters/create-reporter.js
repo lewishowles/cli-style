@@ -16,13 +16,70 @@ const reporterDefaults = {
 };
 
 /**
+ * Settings shared by every line in a reporter.
+ *
+ * @typedef {object} ReporterOptions
+ * @property {import("../shared-options.js").ColourOption} [colour] Whether ANSI colour is applied.
+ * @property {import("../shared-options.js").ProfileOption} [profile] The output profile used for detail text.
+ * @property {import("../shared-options.js").ThemeOption} [theme] The terminal theme used for colours.
+ * @property {import("../shared-options.js").UnicodeOption} [unicode] Whether Unicode symbols are used.
+ * @property {boolean} [verbose] Whether groups include their detail rows by default.
+ */
+
+/**
+ * Settings for a reporter divider, including its line and label styling.
+ *
+ * @typedef {Omit<import("../primitives/divider.js").DividerOptions, "label">} ReporterDividerOptions
+ */
+
+/**
+ * Settings for a reporter section or status line.
+ *
+ * @typedef {Omit<import("../primitives/status.js").StatusOptions, "label">} ReporterStatusOptions
+ */
+
+/**
+ * A result row in a reporter group.
+ *
+ * @typedef {object} ReporterGroupItem
+ * @property {string} [detail] Supporting text shown when the group is verbose.
+ * @property {string} [label] The row label. Without one, the row shows the result's own label, such as "Success".
+ * @property {string} [result] The row's result, such as "success" or "failed", which sets its symbol and colour. An unrecognised result shows as unknown.
+ */
+
+/**
+ * Settings for a reporter group's summary line and detail rows.
+ *
+ * @typedef {object} ReporterGroupSummary
+ * @property {string} [result] The group's result. Without one, the group takes the worst result among its rows.
+ * @property {string} [summary] The summary text. Without one, the group counts its rows, such as "2 failed, 1 success".
+ * @property {boolean} [verbose] Whether this group shows its detail rows. Without one, the group follows the reporter's verbose setting.
+ */
+
+/**
+ * Settings for a reporter group, combining status line styling with its summary settings.
+ *
+ * @typedef {ReporterStatusOptions & ReporterGroupSummary} ReporterGroupOptions
+ */
+
+/**
+ * A reporter that collects rendered output and returns the text each method adds.
+ *
+ * @typedef {object} Reporter
+ * @property {(label: string, detail?: string, options?: ReporterDividerOptions) => string} divider Adds a phase divider.
+ * @property {(label: string, items?: ReporterGroupItem[], options?: ReporterGroupOptions) => string} group Adds a group summary and optional detail rows.
+ * @property {string[]} lines The rendered entries so far, one per method call. A verbose group's entry spans several lines.
+ * @property {() => string} render Joins the collected lines with newlines.
+ * @property {(label: string, detail?: string, options?: ReporterStatusOptions) => string} section Adds a section heading.
+ * @property {(resultType: string, label: string, detail?: string, options?: ReporterStatusOptions) => string} status Adds a result status line.
+ */
+
+/**
  * Create a pure string reporter for grouped CLI output.
  *
- * @param  {object}  options
+ * @param  {ReporterOptions}  options
  *     Rendering and reporter options.
- * @param  {boolean}  options.verbose
- *     Whether groups should include detail rows by default.
- * @returns  {object}
+ * @returns  {Reporter}
  *     Reporter helpers.
  */
 export function createReporter(options = {}) {
@@ -78,7 +135,7 @@ export function createReporter(options = {}) {
  *     Divider label.
  * @param  {string}  detail
  *     Optional supporting detail.
- * @param  {object}  options
+ * @param  {ReporterDividerOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered divider.
@@ -95,9 +152,9 @@ export function renderReporterDivider(label, detail = "", options = {}) {
  *
  * @param  {string}  label
  *     Group label.
- * @param  {object[]}  items
+ * @param  {ReporterGroupItem[]}  items
  *     Child result rows.
- * @param  {object}  options
+ * @param  {ReporterGroupOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered group.
@@ -131,7 +188,7 @@ export function renderGroup(label, items = [], options = {}) {
  *     Section label.
  * @param  {string}  detail
  *     Optional detail.
- * @param  {object}  options
+ * @param  {ReporterStatusOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered section row.
@@ -149,7 +206,7 @@ export function renderSection(label, detail = "", options = {}) {
  *     Row label.
  * @param  {string}  detail
  *     Optional detail.
- * @param  {object}  options
+ * @param  {ReporterStatusOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered status row.

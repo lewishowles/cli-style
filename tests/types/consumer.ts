@@ -12,6 +12,7 @@ import {
 	compactDataTable,
 	confirmationResult,
 	createCliStyle,
+	createReporter,
 	diagnosticReport,
 	diffBlock,
 	divider,
@@ -43,6 +44,14 @@ const ui = createCliStyle({
 	stdout: { isTTY: false },
 });
 
+// A misspelt profile name is rejected.
+// @ts-expect-error The profile must be one of the shared profile names.
+createCliStyle({ profile: "humn" });
+
+// An unsupported theme is rejected.
+// @ts-expect-error The theme must be a supported theme name.
+createCliStyle({ theme: "blue" });
+
 // The resolved terminal width, which must be typed as a number.
 const width: number = ui.options.width;
 
@@ -51,8 +60,81 @@ const help: string | object = ui.help({});
 
 ui.print(help);
 
+// Help content is checked against its named shape.
+ui.help({ title: "Example", sections: [{ heading: "Options", rows: [{ term: "--help" }] }] });
+
+// @ts-expect-error A help section needs a heading.
+ui.help({ sections: [{ rows: [{ term: "--help" }] }] });
+
 // A reporter bound to this instance's options.
 const reporter = ui.reporter();
+
+// A standalone reporter accepts omitted or empty options.
+createReporter();
+createReporter({});
+
+// A standalone reporter accepts shared rendering settings and a group default.
+const directReporter = createReporter({
+	colour: true,
+	profile: "human",
+	theme: "dark",
+	unicode: false,
+	verbose: true,
+});
+
+// Each reporter method returns the text it added.
+const dividerLine: string = directReporter.divider("Checks", "Ready", {
+	character: "=",
+	dividerWidth: 40,
+});
+
+const groupLine: string = directReporter.group(
+	"Checks",
+	[{ result: "success", label: "Types", detail: "Ready" }],
+	{ result: "success", summary: "1 success", verbose: true },
+);
+
+const sectionLine: string = directReporter.section("Checks", "Ready", { colour: true });
+const statusLine: string = directReporter.status("success", "Types", "Ready", { unicode: false });
+const renderedReport: string = directReporter.render();
+const reportLines: string[] = directReporter.lines;
+const boundLine: string = reporter.status("success", "Types", "Ready", { theme: "light" });
+
+ui.print(
+	[dividerLine, groupLine, sectionLine, statusLine, renderedReport, ...reportLines, boundLine].join(
+		"\n",
+	),
+);
+
+reporter.group("Checks", [{ result: "success" }], { verbose: true });
+
+// A bound reporter rejects a misspelt method option.
+// @ts-expect-error The status option is named unicode.
+reporter.status("success", "Types", "Ready", { uncode: false });
+
+// @ts-expect-error A misspelt reporter option is rejected.
+createReporter({ verbsoe: true });
+
+// @ts-expect-error A misspelt reporter divider option is rejected.
+directReporter.divider("Checks", "Ready", { dividerWidht: 40 });
+
+// @ts-expect-error A reporter divider sets its label from the first argument.
+directReporter.divider("Checks", "Ready", { label: "Other" });
+
+// @ts-expect-error A misspelt reporter group option is rejected.
+directReporter.group("Checks", [], { sumamry: "Ready" });
+
+// @ts-expect-error A misspelt reporter group item is rejected.
+directReporter.group("Checks", [{ reslut: "success" }]);
+
+// @ts-expect-error A misspelt reporter section option is rejected.
+directReporter.section("Checks", "Ready", { colur: true });
+
+// @ts-expect-error A misspelt reporter status option is rejected.
+directReporter.status("success", "Types", "Ready", { uncode: false });
+
+// @ts-expect-error A misspelt bound reporter option is rejected.
+ui.reporter({ verbsoe: true });
 
 // A spinner handle, which must offer update and stop.
 const spinner = ui.spinner("Working");
@@ -69,7 +151,7 @@ ui.write(styled);
 chip("Ready", "success", { colour: true, theme: "dark" });
 span("Ready", "info", { colour: true, weight: "bold" });
 span("Ready", "info", { colour: true, theme: "light" });
-status("passed", "Ready", { colour: true, label: "Done", theme: "dark", unicode: false });
+status("success", "Ready", { colour: true, label: "Done", theme: "dark", unicode: false });
 hint("Check the result", { icon: "?", wrapWidth: 40 });
 emptyState("No results", "Try again", { profile: "plain", unicode: false });
 errorBlock("Failed", ["Try again"], { accent: "warning", width: 40 });
@@ -79,7 +161,7 @@ labelledLine("Note", "Check the result", {
 	tone: "info",
 	wrapWidth: 40,
 });
-row("State", "Ready", { profile: "human", result: "passed", unicode: false, wrapWidth: 40 });
+row("State", "Ready", { profile: "human", result: "success", unicode: false, wrapWidth: 40 });
 panel({ lines: ["Ready"], title: "Status", tone: "info", accent: "warning", width: 40 });
 table({
 	columns: [{ key: "state", label: "State", maxWidth: 12, overflow: "wrap" }],
@@ -89,7 +171,7 @@ table({
 rowGroup({
 	colour: true,
 	labelWidth: 8,
-	rows: [{ label: "State", result: "passed", value: "Ready", wrap: false }],
+	rows: [{ label: "State", result: "success", value: "Ready", wrap: false }],
 });
 bulletList(["First", { text: "Second", items: ["Nested"] }], {
 	profile: "plain",
@@ -107,7 +189,7 @@ confirmationResult({ action: "Delete", item: "draft", state: "confirmed" }, { un
 taskSummary({ task: "Review", completed: ["Checked types"] }, { width: 80 });
 auditFinding({ finding: "Missing label", evidence: ["Input has no label"] }, { width: 80 });
 diagnosticReport(
-	{ checks: [{ name: "Types", result: "passed" }], nextActions: ["Review"] },
+	{ checks: [{ name: "Types", result: "success" }], nextActions: ["Review"] },
 	{
 		width: 80,
 	},
@@ -142,7 +224,7 @@ chip("Ready", "success", { colur: true });
 span("Ready", "info", { colur: true });
 
 // @ts-expect-error A misspelt status option is rejected.
-status("passed", "Ready", { colur: true });
+status("success", "Ready", { colur: true });
 
 // @ts-expect-error A misspelt hint option is rejected.
 hint("Check the result", { wrapWidht: 40 });
@@ -175,7 +257,7 @@ rowGroup({ rows: [{ label: "State", value: "Ready", seprator: ": " }] });
 rowGroup({ rows: [{ label: "State", labelWidth: 8, value: "Ready" }] });
 
 // @ts-expect-error A row group's result is set per row.
-rowGroup({ result: "passed", rows: [{ label: "State", value: "Ready" }] });
+rowGroup({ result: "success", rows: [{ label: "State", value: "Ready" }] });
 
 // @ts-expect-error A misspelt bullet-list option is rejected.
 bulletList(["First"], { wrapWidht: 40 });
@@ -232,7 +314,7 @@ auditFinding({ evidnce: ["Input has no label"] });
 diagnosticReport({ checks: [{ name: "Types" }] }, { widht: 80 });
 
 // @ts-expect-error A diagnostic check must have a name.
-diagnosticReport({ checks: [{ result: "passed" }] });
+diagnosticReport({ checks: [{ result: "success" }] });
 
 // @ts-expect-error A misspelt agent-transcript option is rejected.
 agentTranscript({ entries: [{ role: "user", content: "Ready" }] }, { colur: true });

@@ -39,12 +39,12 @@ const hexColourPattern = /^#[\da-f]{6}$/iu;
  * @property {string[]} [argv=[]] The command arguments, which can choose the profile, theme and output mode.
  * @property {CliStyleEnvironment} [env={}] The environment variables used to detect the terminal and profile.
  * @property {CliStyleOutput} [stdout={}] The output stream, used to detect colour support and width.
- * @property {string} [profile="human"] The output profile; command flags take precedence, and CI chooses "ci" only when a valid profile is left out. An unknown profile name is ignored.
- * @property {string} [theme="dark"] The terminal theme; --dark and --light take precedence, then this option unless it is "auto", then COLORFGBG, then dark.
+ * @property {import("./shared-options.js").ProfileOption} [profile="human"] The output profile; command flags take precedence, and CI chooses "ci" only when a valid profile is left out. An unknown profile name is ignored.
+ * @property {import("./shared-options.js").ThemeOption} [theme="dark"] The terminal theme; --dark and --light take precedence, then this option unless it is "auto", then COLORFGBG, then dark.
  * @property {import("./shared-options.js").AccentOption} [accent] The colour for headings and titles: one colour, or a light and dark pair, each a theme colour name, an `ansi-256:N` palette index or a six-digit hex value.
- * @property {boolean} [colour] Whether to use ANSI colour; detected from the terminal when left out.
- * @property {boolean} [unicode] Whether to use Unicode symbols; detected from command flags and the terminal when left out.
- * @property {number} [width] The output width; taken from stdout, then COLUMNS, then 80 when left out.
+ * @property {import("./shared-options.js").ColourOption} [colour] Whether to use ANSI colour; detected from the terminal when left out.
+ * @property {import("./shared-options.js").UnicodeOption} [unicode] Whether to use Unicode symbols; detected from command flags and the terminal when left out.
+ * @property {import("./shared-options.js").WidthOption} [width] The output width; taken from stdout, then COLUMNS, then 80 when left out.
  */
 
 /**
