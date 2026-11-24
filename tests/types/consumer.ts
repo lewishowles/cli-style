@@ -35,6 +35,33 @@ import {
 	table,
 	taskSummary,
 } from "@lewishowles/cli-style";
+import type { ProfileOption, ResultToneOption, ThemeOption } from "../../types/shared-options.js";
+
+// Every shared result tone name is accepted.
+const resultTones: ResultToneOption[] = ["danger", "info", "muted", "success", "warning"];
+
+// Every shared profile name is accepted.
+const profileNames: ProfileOption[] = ["agent", "ci", "diagnostic", "human", "json", "plain"];
+
+// Every shared theme name is accepted.
+const themeNames: ThemeOption[] = ["auto", "dark", "light"];
+
+void resultTones;
+void profileNames;
+void themeNames;
+
+// @ts-expect-error A result tone must use a supported name.
+const unsupportedResultTone: ResultToneOption = "passed";
+
+// @ts-expect-error A profile must use a supported name.
+const unsupportedProfile: ProfileOption = "humn";
+
+// @ts-expect-error A theme must use a supported name.
+const unsupportedTheme: ThemeOption = "blue";
+
+void unsupportedResultTone;
+void unsupportedProfile;
+void unsupportedTheme;
 
 // A plain, non-colour instance, set up with the same stream and environment
 // options a user would pass.

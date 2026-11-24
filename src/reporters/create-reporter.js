@@ -1,3 +1,5 @@
+// @ts-check
+
 import { isNonEmptyString } from "../patterns/helpers.js";
 import { divider } from "../primitives/divider.js";
 import { status as renderStatus } from "../primitives/status.js";
@@ -48,6 +50,15 @@ const reporterDefaults = {
  */
 
 /**
+ * A group row with display text and a recognised result ready to render.
+ *
+ * @typedef {object} NormalisedReporterGroupItem
+ * @property {string} detail Supporting text, or an empty string.
+ * @property {string} label The row label or the result's own label.
+ * @property {string} result The recognised result, or "unknown".
+ */
+
+/**
  * Settings for a reporter group's summary line and detail rows.
  *
  * @typedef {object} ReporterGroupSummary
@@ -88,6 +99,7 @@ export function createReporter(options = {}) {
 		...options,
 	};
 
+	/** @type {string[]} */
 	const lines = [];
 
 	return {
@@ -253,12 +265,14 @@ function formatLabel(label, detail) {
 }
 
 /**
- * Keep only rows that can render useful output.
+ * Drop group entries that are not objects, and give each remaining row a label, a detail
+ * string and a recognised result.
  *
- * @param  {object[]}  items
- *     Caller-provided items.
- * @returns  {object[]}
- *     Normalised items.
+ * @param  {ReporterGroupItem[]}  items
+ *     The group rows passed to the reporter.
+ * @returns  {NormalisedReporterGroupItem[]}
+ *     Rows ready to render, each with display text and a result of "unknown" when the
+ *     original was missing or not recognised.
  */
 function normaliseItems(items) {
 	if (!Array.isArray(items)) {
@@ -267,20 +281,26 @@ function normaliseItems(items) {
 
 	return items
 		.filter((item) => item !== null && typeof item === "object")
-		.map((item) => ({
-			detail: isNonEmptyString(item.detail) ? item.detail : "",
-			label: isNonEmptyString(item.label) ? item.label : getResultToken(item.result).label,
-			result:
-				getResultToken(item.result) === getResultToken(resultTypes.UNKNOWN)
-					? resultTypes.UNKNOWN
-					: item.result,
-		}));
+		.map((item) => {
+			const token = /** @type {{ label: string }} */ (
+				getResultToken(item.result ?? resultTypes.UNKNOWN)
+			);
+
+			return {
+				detail: isNonEmptyString(item.detail) ? /** @type {string} */ (item.detail) : "",
+				label: isNonEmptyString(item.label) ? /** @type {string} */ (item.label) : token.label,
+				result:
+					token === getResultToken(resultTypes.UNKNOWN)
+						? resultTypes.UNKNOWN
+						: (item.result ?? resultTypes.UNKNOWN),
+			};
+		});
 }
 
 /**
  * Summarise grouped items by result label.
  *
- * @param  {object[]}  items
+ * @param  {NormalisedReporterGroupItem[]}  items
  *     Normalised group items.
  * @returns  {string}
  *     Human-readable count summary.
@@ -313,7 +333,7 @@ function summariseItems(items) {
  *     Count label.
  */
 function formatCount(resultType, count) {
-	const token = getResultToken(resultType);
+	const token = /** @type {{ label: string }} */ (getResultToken(resultType));
 	const label = token.label.toLowerCase();
 
 	return `${count} ${label}`;

@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Renderers, patterns, createCliStyle and createReporter describe their options and content with precise types, so editors list option names and flag misspelt ones. The exported profiles and themes constants now declare their exact values as read-only literal types.
 - Quiet text, including row labels, status details, progress bar tracks, pending step markers, quote markers, chart labels, and diff prefixes, uses the muted palette grey on a dark or light theme unless the terminal background was guessed, when it is dim instead. Gallery terminal frame titles follow the same rule. Muted result statuses now follow it too.
 - Muted status, labelled-line and empty-state prefixes no longer use bold. Muted spans use normal weight by default, while an explicit weight still applies.
 - Neutral chips use higher-contrast grey text on their dark and light fills. Auto-theme chips stay plain.
