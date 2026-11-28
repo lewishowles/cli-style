@@ -17,9 +17,9 @@ export const bulletTokens = {
  *     Zero-based nesting depth.
  * @param  {object}  options
  *     Symbol rendering options.
- * @param  {string}  options.profile
+ * @param  {string}  [options.profile]
  *     Active output profile.
- * @param  {boolean}  options.unicode
+ * @param  {boolean}  [options.unicode]
  *     Whether to return the Unicode symbol.
  * @returns  {string}
  *     Display symbol for the requested bullet depth and profile.

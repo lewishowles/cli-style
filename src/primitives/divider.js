@@ -1,3 +1,5 @@
+// @ts-check
+
 import { expandTabs, foreground, visibleWidth } from "../formatters/ansi.js";
 
 // Dividers use enough width to read as a section break in compact output.

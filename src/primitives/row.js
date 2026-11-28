@@ -1,3 +1,5 @@
+// @ts-check
+
 import { expandTabs, foreground, padVisible, visibleWidth } from "../formatters/ansi.js";
 import { wrapText } from "../formatters/wrap.js";
 import { getResultSymbol, getResultToken } from "../theme/results.js";
@@ -77,9 +79,10 @@ export function row(label, value = "", options = {}) {
 		return unwrappedRow;
 	}
 
-	const availableWrapWidth = Number.isFinite(options.width)
-		? options.width - labelWidth - visibleWidth(separator)
-		: defaultWrapWidth;
+	const availableWrapWidth =
+		options.width !== undefined && Number.isFinite(options.width)
+			? options.width - labelWidth - visibleWidth(separator)
+			: defaultWrapWidth;
 
 	const hasExplicitWrapWidth = options.wrapWidth !== undefined && options.wrapWidth !== null;
 
@@ -100,9 +103,9 @@ export function row(label, value = "", options = {}) {
 /**
  * Resolve the row's optional result token.
  *
- * @param  {object}  options
+ * @param  {RowOptions}  options
  *     Rendering options.
- * @returns  {object|null}
+ * @returns  {ReturnType<typeof getResultToken>|null}
  *     Result token when a row result is provided.
  */
 function resolveResultToken(options) {
@@ -118,9 +121,9 @@ function resolveResultToken(options) {
  *
  * @param  {string}  label
  *     Label text to render.
- * @param  {object|null}  resultToken
+ * @param  {ReturnType<typeof getResultToken>|null}  resultToken
  *     Optional result token.
- * @param  {object}  options
+ * @param  {RowOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Label text with any result prefix.
@@ -140,7 +143,7 @@ function renderDisplayLabel(label, resultToken, options) {
  *
  * @param  {string}  label
  *     Label text to render.
- * @param  {object}  options
+ * @param  {RowOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered label.
@@ -163,7 +166,7 @@ function renderLabel(label, options) {
  *
  * @param  {string}  value
  *     Value text to render.
- * @param  {object}  options
+ * @param  {RowOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered value.
@@ -185,7 +188,7 @@ function renderValue(value, options) {
 /**
  * Resolve the colour token for the row label.
  *
- * @param  {object}  options
+ * @param  {RowOptions}  options
  *     Rendering options.
  * @returns  {string|undefined}
  *     Colour token for the label, or undefined when the label uses the
@@ -206,7 +209,7 @@ function getLabelColour(options) {
 /**
  * Resolve the colour token for the row value.
  *
- * @param  {object}  options
+ * @param  {RowOptions}  options
  *     Rendering options.
  * @returns  {string|undefined}
  *     Colour token for the value.

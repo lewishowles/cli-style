@@ -1,3 +1,5 @@
+// @ts-check
+
 import { expandTabs, visibleWidth } from "../formatters/ansi.js";
 import { getResultSymbol } from "../theme/results.js";
 import { row } from "./row.js";
@@ -51,9 +53,9 @@ export function rowGroup(options = {}) {
 /**
  * Return rows with usable labels.
  *
- * @param  {object[]}  rows
+ * @param  {RowGroupEntry[]|undefined}  rows
  *     Requested row entries.
- * @returns  {object[]}
+ * @returns  {RowGroupEntry[]}
  *     Valid row entries.
  */
 function normaliseRows(rows) {
@@ -74,9 +76,9 @@ function normaliseRows(rows) {
  * Count the columns a row's label fills, including its result symbol when it
  * has one.
  *
- * @param  {object}  entry
+ * @param  {RowGroupEntry}  entry
  *     Row entry.
- * @param  {object}  options
+ * @param  {RowGroupOptions}  options
  *     Group rendering options.
  * @returns  {number}
  *     The number of terminal columns the label takes up.

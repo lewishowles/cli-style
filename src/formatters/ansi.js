@@ -72,7 +72,7 @@ const styleCodes = {
  *     Semantic colour name, ANSI-256 palette index, or hex colour.
  * @param  {object}  options
  *     Formatting options.
- * @param  {boolean}  options.colour
+ * @param  {boolean}  [options.colour]
  *     Whether ANSI colour should be applied.
  * @returns  {string}
  *     Coloured text, or the original text when colour is disabled. The muted token draws dim
@@ -95,7 +95,7 @@ export function foreground(value, colour, options = {}) {
  *     Semantic colour name, ANSI-256 palette index, or hex colour.
  * @param  {object}  options
  *     Formatting options.
- * @param  {boolean}  options.colour
+ * @param  {boolean}  [options.colour]
  *     Whether ANSI colour should be applied.
  * @returns  {string}
  *     Coloured text, or the original text when colour is disabled.
@@ -113,7 +113,7 @@ export function background(value, colour, options = {}) {
  *     Style name to apply.
  * @param  {object}  options
  *     Formatting options.
- * @param  {boolean}  options.colour
+ * @param  {boolean}  [options.colour]
  *     Whether ANSI style should be applied.
  * @returns  {string}
  *     Styled text, or the original text when styling is disabled.

@@ -1,3 +1,5 @@
+// @ts-check
+
 import { wrapText } from "../formatters/wrap.js";
 import { getBulletSymbol } from "../theme/bullets.js";
 
@@ -5,6 +7,12 @@ import { getBulletSymbol } from "../theme/bullets.js";
  * An item in a bullet list, optionally containing nested items.
  *
  * @typedef {string | {text: string, items?: BulletItem[]}} BulletItem
+ */
+
+/**
+ * A bullet item with usable text, ready to render.
+ *
+ * @typedef {{text: string, items?: BulletItem[]}} NormalisedBulletItem
  */
 
 /**
@@ -45,9 +53,9 @@ export function bulletList(items = [], options = {}) {
 /**
  * Render one level of items and its nested children.
  *
- * @param  {object[]}  items
+ * @param  {NormalisedBulletItem[]}  items
  *     Normalised entries at the current nesting level.
- * @param  {object}  options
+ * @param  {BulletListOptions}  options
  *     Rendering and wrapping options.
  * @param  {number}  depth
  *     Zero-based nesting depth.
@@ -86,7 +94,7 @@ function renderItems(items, options, depth) {
  *
  * @param  {number}  depth
  *     Zero-based nesting depth.
- * @param  {object}  options
+ * @param  {BulletListOptions}  options
  *     Symbol rendering options.
  * @returns  {string}
  *     Uncoloured indentation, bullet, and trailing space.
@@ -104,7 +112,7 @@ function createPrefix(depth, options) {
  *
  * @param  {string}  prefix
  *     Plain-text item prefix.
- * @param  {object}  options
+ * @param  {BulletListOptions}  options
  *     Rendering and wrapping options.
  * @returns  {number|undefined}
  *     Explicit text width, derived text width, or undefined for wrapText's default.
@@ -114,7 +122,7 @@ function resolveWrapWidth(prefix, options) {
 		return options.wrapWidth;
 	}
 
-	if (Number.isFinite(options.width)) {
+	if (options.width !== undefined && Number.isFinite(options.width)) {
 		return Math.max(1, options.width - prefix.length);
 	}
 
@@ -126,7 +134,7 @@ function resolveWrapWidth(prefix, options) {
  *
  * @param  {*}  items
  *     Requested list entries.
- * @returns  {object[]}
+ * @returns  {NormalisedBulletItem[]}
  *     Non-empty strings and valid nested entries.
  */
 function normaliseItems(items) {
@@ -142,7 +150,7 @@ function normaliseItems(items) {
  *
  * @param  {*}  item
  *     Requested list value.
- * @returns  {object|null}
+ * @returns  {NormalisedBulletItem|null}
  *     Original object or a new entry for a string, or null when the value has no usable text.
  */
 function normaliseItem(item) {

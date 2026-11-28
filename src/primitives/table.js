@@ -1,3 +1,5 @@
+// @ts-check
+
 import { expandTabs, padVisible, sliceVisible, visibleWidth } from "../formatters/ansi.js";
 import { defaultWidth, minimumWidth, normaliseWidth } from "../formatters/width.js";
 import { renderTextRole, textRoles } from "../theme/roles.js";
@@ -70,7 +72,8 @@ export function table(options = {}) {
 		widths.reduce((total, width) => total + width, 0) +
 		columnSeparator.length * (columns.length - 1);
 
-	const requestedWidth = Number.isFinite(options.width) ? options.width : undefined;
+	const requestedWidth =
+		options.width !== undefined && Number.isFinite(options.width) ? options.width : undefined;
 
 	// Let a requested width smaller than minimumWidth pass through unclamped.
 	const minimumTableWidth =
@@ -93,9 +96,9 @@ export function table(options = {}) {
 /**
  * Return columns with usable keys and labels.
  *
- * @param  {object[]}  columns
+ * @param  {TableColumn[]|undefined}  columns
  *     Requested columns.
- * @returns  {object[]}
+ * @returns  {TableColumn[]}
  *     Valid columns.
  */
 function normaliseColumns(columns) {
@@ -119,9 +122,9 @@ function normaliseColumns(columns) {
 /**
  * Return object records suitable for rendering.
  *
- * @param  {object[]}  rows
+ * @param  {TableRow[]|undefined}  rows
  *     Requested rows.
- * @returns  {object[]}
+ * @returns  {TableRow[]}
  *     Valid rows.
  */
 function normaliseRows(rows) {
@@ -135,9 +138,9 @@ function normaliseRows(rows) {
 /**
  * Calculate the display width of each column.
  *
- * @param  {object[]}  columns
+ * @param  {TableColumn[]}  columns
  *     Table columns.
- * @param  {object[]}  rows
+ * @param  {TableRow[]}  rows
  *     Table records.
  * @returns  {number[]}
  *     Column widths.
@@ -158,13 +161,13 @@ function columnWidths(columns, rows) {
 /**
  * Return a column's configured width cap, if any.
  *
- * @param  {object}  column
+ * @param  {TableColumn}  column
  *     Table column.
  * @returns  {number|null}
  *     Normalised maxWidth, or null when the column has none.
  */
 function columnMaxWidth(column) {
-	if (!Number.isFinite(column.maxWidth) || column.maxWidth < 1) {
+	if (column.maxWidth === undefined || !Number.isFinite(column.maxWidth) || column.maxWidth < 1) {
 		return null;
 	}
 
@@ -179,7 +182,7 @@ function columnMaxWidth(column) {
  *
  * @param  {string}  value
  *     Cell value.
- * @param  {object}  column
+ * @param  {Pick<TableColumn, "overflow">}  column
  *     Table column, read for its overflow mode.
  * @param  {number}  width
  *     Column width.
@@ -221,13 +224,13 @@ function columnLines(value, column, width) {
 /**
  * Render a wide aligned table.
  *
- * @param  {object[]}  columns
+ * @param  {TableColumn[]}  columns
  *     Table columns.
- * @param  {object[]}  rows
+ * @param  {TableRow[]}  rows
  *     Table records.
  * @param  {number[]}  widths
  *     Column widths.
- * @param  {object}  options
+ * @param  {TableOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered table.
@@ -295,11 +298,11 @@ function padColumn(value, width, index, columnCount) {
 /**
  * Render records as separated key/value blocks.
  *
- * @param  {object[]}  columns
+ * @param  {TableColumn[]}  columns
  *     Table columns.
- * @param  {object[]}  rows
+ * @param  {TableRow[]}  rows
  *     Table records.
- * @param  {object}  options
+ * @param  {TableOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered key/value blocks.
@@ -338,7 +341,7 @@ function cellValue(value) {
  *
  * @param  {string}  value
  *     Header text.
- * @param  {object}  options
+ * @param  {TableOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered header.
@@ -354,7 +357,7 @@ function renderHeader(value, options) {
  *     Cell text.
  * @param  {number}  columnIndex
  *     Zero-based column position.
- * @param  {object}  options
+ * @param  {TableOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered cell.

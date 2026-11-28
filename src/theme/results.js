@@ -101,9 +101,9 @@ export const resultTokens = {
 /**
  * Resolve the token for a result type.
  *
- * @param  {string}  resultType
+ * @param  {string|undefined}  resultType
  *     Result type to resolve.
- * @returns  {object}
+ * @returns  {(typeof resultTokens)[keyof typeof resultTokens]}
  *     Matching result token, or the unknown token for unsupported values.
  */
 export function getResultToken(resultType) {
@@ -135,11 +135,11 @@ export function getHighestSeverityResult(resultList) {
 /**
  * Resolve the display symbol for a result type.
  *
- * @param  {string}  resultType
+ * @param  {string|undefined}  resultType
  *     Result type to resolve.
  * @param  {object}  options
  *     Symbol rendering options.
- * @param  {boolean}  options.unicode
+ * @param  {boolean}  [options.unicode]
  *     Whether to return the Unicode symbol.
  * @returns  {string}
  *     Display symbol for the requested symbol mode.

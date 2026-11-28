@@ -13,7 +13,7 @@ export const minimumWidth = 20;
  *     Width bounds.
  * @param  {number}  options.defaultWidth
  *     Width to use when the input is unusable.
- * @param  {number}  options.maxWidth
+ * @param  {number}  [options.maxWidth]
  *     Optional maximum width.
  * @param  {number}  options.minWidth
  *     Minimum accepted width.

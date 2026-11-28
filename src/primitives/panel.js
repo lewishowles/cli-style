@@ -1,3 +1,5 @@
+// @ts-check
+
 import {
 	background,
 	expandTabs,
@@ -83,7 +85,7 @@ export function panel(options = {}) {
  *     Total panel width.
  * @param  {boolean}  isTitle
  *     Whether the line is the panel title.
- * @param  {object}  options
+ * @param  {PanelOptions}  options
  *     Rendering options.
  * @returns  {string[]}
  *     The panel lines, each exactly `width` columns wide, unless a wide character
@@ -136,7 +138,7 @@ function renderLine(line, width, isTitle, options) {
  *
  * @param  {string}  value
  *     Panel text to colour.
- * @param  {object}  options
+ * @param  {PanelOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Coloured panel text.

@@ -1,3 +1,5 @@
+// @ts-check
+
 import { expandTabs, foreground, restoreStyles, style, visibleWidth } from "../formatters/ansi.js";
 import { wrapText } from "../formatters/wrap.js";
 import { defaultWeightForTone } from "../theme/colours.js";
@@ -66,7 +68,7 @@ export function labelledLine(label = "", message = "", options = {}) {
  *
  * @param  {string}  prefix
  *     Icon and label prefix. The icon or label may already hold colour.
- * @param  {object}  options
+ * @param  {LabelledLineOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Prefix, coloured when requested.
@@ -104,7 +106,7 @@ function renderPrefix(prefix, options) {
  *
  * @param  {string}  label
  *     Label text.
- * @param  {object}  options
+ * @param  {LabelledLineOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Icon and label joined with a colon and space, or an empty string when both are empty.
@@ -120,7 +122,7 @@ function createPrefix(label, options) {
 /**
  * Pick the prefix's colour token.
  *
- * @param  {object}  options
+ * @param  {LabelledLineOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Colour token, defaulting to "info" when no tone is given.
@@ -138,7 +140,7 @@ function resolveColour(options) {
  *
  * @param  {string}  prefix
  *     The icon and label prefix as it will be printed, including any colour.
- * @param  {object}  options
+ * @param  {LabelledLineOptions}  options
  *     Rendering options.
  * @returns  {number|undefined}
  *     Explicit or derived wrap width, or undefined to use wrapText's own default.
@@ -148,7 +150,7 @@ function resolveWrapWidth(prefix, options) {
 		return options.wrapWidth;
 	}
 
-	if (Number.isFinite(options.width)) {
+	if (options.width !== undefined && Number.isFinite(options.width)) {
 		return Math.max(1, options.width - visibleWidth(prefix) - visibleWidth(messageSeparator));
 	}
 
