@@ -58,7 +58,7 @@ const placeholderPattern = /^(?:<[^>]+>|\[[^\]]+\])$/u;
  *     The content shown on the help screen.
  * @param  {Omit<import("./helpers.js").PatternOptions, "unicode">}  options
  *     The profile, colour, accent, theme and terminal width used for the help screen.
- * @returns  {string|object}
+ * @returns  {string|HelpContent}
  *     Help text with a blank line at each end, or the original data in JSON mode.
  */
 export function help(data, options = {}) {

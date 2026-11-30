@@ -82,8 +82,18 @@ createCliStyle({ theme: "blue" });
 // The resolved terminal width, which must be typed as a number.
 const width: number = ui.options.width;
 
-// Help output, which is a string in text profiles and data in the json profile.
-const help: string | object = ui.help({});
+// Help output in the json profile, which gives back the help content so its rows can be read without a cast.
+const help = renderHelp(
+	{ sections: [{ heading: "Options", rows: [{ term: "--help" }] }] },
+	{ profile: "json" },
+);
+
+if (typeof help !== "string") {
+	// The first option name on the help screen, read straight from the returned content.
+	const firstHelpTerm: string | undefined = help.sections?.[0]?.rows?.[0]?.term;
+
+	void firstHelpTerm;
+}
 
 ui.print(help);
 
