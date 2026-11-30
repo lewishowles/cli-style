@@ -1,5 +1,3 @@
-// @ts-check
-
 import { foreground, restoreStyles, style } from "../formatters/ansi.js";
 import { defaultWeightForTone } from "../theme/colours.js";
 import { getResultSymbol, getResultToken, resultTypes } from "../theme/results.js";

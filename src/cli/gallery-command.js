@@ -1,5 +1,3 @@
-// @ts-check
-
 import { spawnSync } from "node:child_process";
 
 import { galleryFixtures, gallerySections, galleryVariants } from "../gallery/render-gallery.js";

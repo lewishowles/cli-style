@@ -1,5 +1,3 @@
-// @ts-check
-
 // Semantic colour roles used by renderers and public integrations.
 export const colourTokens = {
 	accent: "accent",

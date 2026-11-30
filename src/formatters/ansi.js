@@ -1,5 +1,3 @@
-// @ts-check
-
 import { eastAsianWidth } from "get-east-asian-width";
 
 import { colourTokens, resolveColourValue, shouldDimMuted } from "../theme/colours.js";

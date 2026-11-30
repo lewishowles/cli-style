@@ -1,5 +1,3 @@
-// @ts-check
-
 import { foreground } from "../formatters/ansi.js";
 import { profiles } from "../profiles/profiles.js";
 import { status } from "../primitives/status.js";

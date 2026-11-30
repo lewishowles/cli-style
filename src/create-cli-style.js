@@ -1,5 +1,3 @@
-// @ts-check
-
 import { resolveProfile } from "./capability/resolve-profile.js";
 import { resolveTerminalCapabilities } from "./capability/terminal.js";
 import { runSpinner, spinner as startSpinner } from "./interactive/spinner.js";

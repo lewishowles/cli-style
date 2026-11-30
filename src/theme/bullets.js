@@ -1,5 +1,3 @@
-// @ts-check
-
 import { profiles } from "../profiles/profiles.js";
 
 // Bullet symbols for Unicode, ASCII, and Markdown-compatible agent output.

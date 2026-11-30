@@ -1,5 +1,3 @@
-// @ts-check
-
 import { foreground } from "../formatters/ansi.js";
 import { getResultSymbol, getResultToken, resultTypes } from "../theme/results.js";
 

@@ -1,5 +1,3 @@
-// @ts-check
-
 import { profiles } from "../profiles/profiles.js";
 import { chip } from "../primitives/chip.js";
 import { isNonEmptyString, isRecord, normaliseStringList, renderTitle } from "./helpers.js";

@@ -1,5 +1,3 @@
-// @ts-check
-
 import { expandTabs, padVisible, sliceVisible, visibleWidth } from "../formatters/ansi.js";
 import { defaultWidth, minimumWidth, normaliseWidth } from "../formatters/width.js";
 import { renderTextRole, textRoles } from "../theme/roles.js";

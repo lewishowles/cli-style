@@ -1,5 +1,3 @@
-// @ts-check
-
 import { expandTabs, foreground, restoreStyles, style, visibleWidth } from "../formatters/ansi.js";
 import { wrapText } from "../formatters/wrap.js";
 import { defaultWeightForTone } from "../theme/colours.js";

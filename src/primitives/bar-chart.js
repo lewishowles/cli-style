@@ -1,5 +1,3 @@
-// @ts-check
-
 import { expandTabs, foreground, padVisible, visibleWidth } from "../formatters/ansi.js";
 import { chartColours } from "../theme/colours.js";
 

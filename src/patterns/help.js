@@ -1,5 +1,3 @@
-// @ts-check
-
 import { visibleWidth } from "../formatters/ansi.js";
 import { wrapText } from "../formatters/wrap.js";
 import { renderTextRole } from "../theme/roles.js";

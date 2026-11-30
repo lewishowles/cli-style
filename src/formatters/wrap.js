@@ -1,5 +1,3 @@
-// @ts-check
-
 import { ansiPattern, expandTabs, visibleWidth } from "./ansi.js";
 
 /**

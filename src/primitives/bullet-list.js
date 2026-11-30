@@ -1,5 +1,3 @@
-// @ts-check
-
 import { wrapText } from "../formatters/wrap.js";
 import { getBulletSymbol } from "../theme/bullets.js";
 

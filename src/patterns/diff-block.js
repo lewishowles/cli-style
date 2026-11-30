@@ -1,5 +1,3 @@
-// @ts-check
-
 import { background, foreground, stripAnsi } from "../formatters/ansi.js";
 import { profiles } from "../profiles/profiles.js";
 import { diffColours } from "../theme/colours.js";

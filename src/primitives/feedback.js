@@ -1,5 +1,3 @@
-// @ts-check
-
 import { getResultSymbol, resultTypes } from "../theme/results.js";
 import { renderTextRole, textRoles } from "../theme/roles.js";
 import { labelledLine } from "./labelled-line.js";

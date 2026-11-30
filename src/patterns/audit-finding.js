@@ -1,5 +1,3 @@
-// @ts-check
-
 import { profiles } from "../profiles/profiles.js";
 import { row } from "../primitives/row.js";
 import { status } from "../primitives/status.js";

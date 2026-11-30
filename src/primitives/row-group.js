@@ -1,5 +1,3 @@
-// @ts-check
-
 import { expandTabs, visibleWidth } from "../formatters/ansi.js";
 import { getResultSymbol } from "../theme/results.js";
 import { row } from "./row.js";

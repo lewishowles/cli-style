@@ -1,5 +1,3 @@
-// @ts-check
-
 // Result states shared by primitive and pattern renderers.
 export const resultTypes = {
 	FAILED: "failed",

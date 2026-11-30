@@ -1,5 +1,3 @@
-// @ts-check
-
 import { isProfile, profiles } from "../profiles/profiles.js";
 
 /**

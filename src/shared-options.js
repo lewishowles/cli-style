@@ -1,5 +1,3 @@
-// @ts-check
-
 /**
  * Option types that several renderers share, described once so each renderer's options
  * type can reuse them.

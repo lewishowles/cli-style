@@ -1,5 +1,3 @@
-// @ts-check
-
 import { help } from "../patterns/help.js";
 
 // The package command's help screen, written as data for `ui.help`.

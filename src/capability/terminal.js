@@ -1,5 +1,3 @@
-// @ts-check
-
 import { isTheme, themes } from "../theme/colours.js";
 
 // Default terminal width when no stream width is available.

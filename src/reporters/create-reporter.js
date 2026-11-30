@@ -1,5 +1,3 @@
-// @ts-check
-
 import { isNonEmptyString } from "../patterns/helpers.js";
 import { divider } from "../primitives/divider.js";
 import { status as renderStatus } from "../primitives/status.js";

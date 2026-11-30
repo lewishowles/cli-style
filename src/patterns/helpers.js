@@ -1,5 +1,3 @@
-// @ts-check
-
 import { bulletList } from "../primitives/bullet-list.js";
 import { profiles } from "../profiles/profiles.js";
 import { renderTextRole, textRoles } from "../theme/roles.js";

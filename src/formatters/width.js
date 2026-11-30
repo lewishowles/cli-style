@@ -1,5 +1,3 @@
-// @ts-check
-
 // Default terminal width used when no usable width is provided.
 export const defaultWidth = 80;
 

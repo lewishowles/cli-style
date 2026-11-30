@@ -1,5 +1,3 @@
-// @ts-check
-
 import { profiles } from "../profiles/profiles.js";
 import { table } from "../primitives/table.js";
 import { isNonEmptyString, isRecord, renderTitle } from "./helpers.js";

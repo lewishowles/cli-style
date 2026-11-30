@@ -1,5 +1,3 @@
-// @ts-check
-
 import { foreground, restoreStyles, style } from "../formatters/ansi.js";
 import { colourTokens, themes } from "./colours.js";
 

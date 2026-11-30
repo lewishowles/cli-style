@@ -1,5 +1,3 @@
-// @ts-check
-
 import { expandTabs, foreground, padVisible, visibleWidth } from "../formatters/ansi.js";
 import { wrapText } from "../formatters/wrap.js";
 import { getResultSymbol, getResultToken } from "../theme/results.js";

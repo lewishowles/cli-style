@@ -1,5 +1,3 @@
-// @ts-check
-
 import { background, foreground, restoreStyles, style } from "../formatters/ansi.js";
 import { chipColours } from "../theme/colours.js";
 

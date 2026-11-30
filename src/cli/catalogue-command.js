@@ -1,5 +1,3 @@
-// @ts-check
-
 import { getRendererMetadata, rendererCatalogue } from "../catalogue/renderer-catalogue.js";
 
 /**
