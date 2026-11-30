@@ -1,3 +1,5 @@
+// @ts-check
+
 import { agentTranscript } from "../patterns/agent-transcript.js";
 import { auditFinding } from "../patterns/audit-finding.js";
 import { commandResult } from "../patterns/command-result.js";
@@ -26,7 +28,14 @@ import { table } from "../primitives/table.js";
 import { isProfile, profiles } from "../profiles/profiles.js";
 export { rendererNames } from "../catalogue/renderer-catalogue.js";
 
-// Renderer names accepted by the custom-input render command.
+/**
+ * A validated renderer name and an optional output width.
+ *
+ * @typedef {{renderer: string, width?: number}} RenderRequest
+ */
+
+// The renderers the render command calls by name. Each one receives the caller's JSON as parsed, without checking its fields, so its input is typed any.
+/** @type {Record<string, (input: Record<string, any>, options: Partial<import("../create-cli-style.js").ResolvedCliStyleOptions>) => string | object>} */
 const renderers = {
 	"agent-transcript": (input, options) => agentTranscript(input, options),
 	"audit-finding": (input, options) => auditFinding(input, options),
@@ -155,10 +164,11 @@ const globalRenderingFlags = new Set([
  *
  * @param  {string[]}  args
  *     Arguments after the render command.
- * @returns  {object}
+ * @returns  {RenderRequest}
  *     Render request.
  */
 export function parseRenderRequest(args = []) {
+	/** @type {Partial<RenderRequest>} */
 	const request = {
 		renderer: undefined,
 		width: undefined,
@@ -200,9 +210,9 @@ export function parseRenderRequest(args = []) {
  *
  * @param  {string}  json
  *     JSON input from stdin.
- * @param  {object}  request
+ * @param  {RenderRequest}  request
  *     Parsed render request.
- * @param  {object}  options
+ * @param  {Partial<import("../create-cli-style.js").ResolvedCliStyleOptions>}  options
  *     Resolved render options.
  * @returns  {string}
  *     Rendered text.
@@ -215,10 +225,13 @@ export function renderJsonInput(json, request, options = {}) {
 	const input = parseJsonObject(json);
 	const renderer = renderers[request.renderer];
 
-	return renderer(input, {
-		...options,
-		width: request.width ?? options.width,
-	});
+	// The JSON profile is rejected above, so the selected renderer returns text.
+	return /** @type {string} */ (
+		renderer(input, {
+			...options,
+			width: request.width ?? options.width,
+		})
+	);
 }
 
 /**
@@ -301,9 +314,10 @@ function validateRenderProfile(profile) {
 /**
  * Validate render request values.
  *
- * @param  {object}  request
+ * @param  {Partial<RenderRequest>}  request
  *     Parsed render request.
- * @returns  {void}
+ * @returns  {asserts request is RenderRequest}
+ *     Returns only when the request names a known renderer; throws otherwise.
  */
 function validateRequest(request) {
 	if (request.renderer === undefined) {

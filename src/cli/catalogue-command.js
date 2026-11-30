@@ -1,4 +1,12 @@
+// @ts-check
+
 import { getRendererMetadata, rendererCatalogue } from "../catalogue/renderer-catalogue.js";
+
+/**
+ * A list request, or a description request with its validated renderer name.
+ *
+ * @typedef {{command: "list"} | {command: "describe", renderer: string}} CatalogueRequest
+ */
 
 // Rendering flags are resolved before catalogue command parsing.
 const globalRenderingFlags = new Set([
@@ -18,7 +26,7 @@ const globalRenderingFlags = new Set([
  *     Catalogue command name.
  * @param  {string[]}  args
  *     Arguments after the command.
- * @returns  {object}
+ * @returns  {CatalogueRequest}
  *     Parsed catalogue request.
  */
 export function parseCatalogueRequest(command, args = []) {
@@ -53,9 +61,9 @@ export function parseCatalogueRequest(command, args = []) {
 /**
  * Render catalogue data for the requested output profile.
  *
- * @param  {object}  request
+ * @param  {CatalogueRequest}  request
  *     Parsed catalogue request.
- * @param  {object}  options
+ * @param  {Partial<import("../create-cli-style.js").ResolvedCliStyleOptions>}  options
  *     Resolved rendering options.
  * @returns  {string}
  *     Text or JSON catalogue output.
@@ -69,7 +77,8 @@ export function renderCatalogue(request, options = {}) {
 	}
 
 	if (request.command === "describe") {
-		return renderDescription(data);
+		// The parser checks that a description names an existing renderer.
+		return renderDescription(/** @type {(typeof rendererCatalogue)[number]} */ (data));
 	}
 
 	return ["primitive", "pattern"]
@@ -87,7 +96,7 @@ export function renderCatalogue(request, options = {}) {
 /**
  * Render one renderer's discovery details.
  *
- * @param  {object}  renderer
+ * @param  {(typeof rendererCatalogue)[number]}  renderer
  *     Renderer metadata.
  * @returns  {string}
  *     Human-readable renderer description.

@@ -1,8 +1,17 @@
+// @ts-check
+
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+/**
+ * The adapter the command was asked for, after its arguments are checked.
+ *
+ * @typedef {{adapter: string}} AdapterPathRequest
+ */
+
 // Adapter paths returned for consumer setup.
+/** @type {Record<string, {releasePath: string, sourceUrl: URL}>} */
 const adapterPaths = {
 	bash: {
 		releasePath: "adapters/bash/cli-style.sh",
@@ -26,7 +35,7 @@ export const adapterNames = Object.keys(adapterPaths);
  *
  * @param  {string[]}  args
  *     Arguments after the adapter-path command.
- * @returns  {object}
+ * @returns  {AdapterPathRequest}
  *     Adapter path request.
  */
 export function parseAdapterPathRequest(args = []) {
@@ -42,7 +51,7 @@ export function parseAdapterPathRequest(args = []) {
 /**
  * Render the filesystem path for an adapter.
  *
- * @param  {object}  request
+ * @param  {AdapterPathRequest}  request
  *     Parsed adapter path request.
  * @returns  {string}
  *     Adapter file or directory path.
@@ -61,7 +70,7 @@ export function renderAdapterPath(request) {
 /**
  * Validate adapter-path request values.
  *
- * @param  {object}  request
+ * @param  {AdapterPathRequest}  request
  *     Parsed adapter path request.
  * @param  {string[]}  args
  *     Raw command arguments.

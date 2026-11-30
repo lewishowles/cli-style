@@ -1,8 +1,18 @@
+// @ts-check
+
 import { spawnSync } from "node:child_process";
 
 import { galleryFixtures, gallerySections, galleryVariants } from "../gallery/render-gallery.js";
 import { help } from "../patterns/help.js";
 import { isProfile, profiles } from "../profiles/profiles.js";
+
+/**
+ * A gallery selection and its optional terminal presentation settings.
+ *
+ * @typedef {import("../gallery/render-gallery.js").GalleryRequest & {interactive: boolean, variant: string}} GalleryCommandRequest
+ * @property {boolean} interactive Whether to pick the section or fixture through fzf.
+ * @property {string} variant The capability variant to show; the parser always sets it.
+ */
 
 // Global rendering flags accepted after `gallery` for focused review commands.
 const globalRenderingFlags = new Set([
@@ -19,7 +29,7 @@ const globalRenderingFlags = new Set([
  *
  * @param  {string[]}  args
  *     Arguments after the gallery command.
- * @returns  {object}
+ * @returns  {GalleryCommandRequest | {help: true}}
  *     Gallery rendering request, or `{ help: true }` when `--help` or `-h` is present.
  */
 export function parseGalleryRequest(args = []) {
@@ -29,6 +39,7 @@ export function parseGalleryRequest(args = []) {
 
 	let hasVariant = false;
 
+	/** @type {GalleryCommandRequest} */
 	const request = {
 		fixture: undefined,
 		interactive: false,
@@ -84,7 +95,7 @@ export function parseGalleryRequest(args = []) {
  * Render help for the gallery command with the active terminal style. Under the JSON
  * profile the help is plain text, because the binary has no JSON form of its help.
  *
- * @param  {object}  ui
+ * @param  {import("../create-cli-style.js").CliStyle}  ui
  *     Renderer configured by the binary.
  * @returns  {string}
  *     Gallery command help.
@@ -126,17 +137,18 @@ export function renderGalleryHelp(ui) {
 	};
 
 	// ui.help returns its data unchanged under the JSON profile, so render plain text directly.
-	return ui.options.profile === "json"
-		? help(data, { ...ui.options, profile: "plain" })
-		: ui.help(data);
+	// Both branches use a text profile, so each renderer returns a string.
+	return /** @type {string} */ (
+		ui.options.profile === "json" ? help(data, { ...ui.options, profile: "plain" }) : ui.help(data)
+	);
 }
 
 /**
  * Select a gallery section or fixture through fzf when available.
  *
- * @param  {object}  request
+ * @param  {GalleryCommandRequest}  request
  *     Parsed gallery request.
- * @returns  {object}
+ * @returns  {GalleryCommandRequest}
  *     Selected or unchanged request.
  */
 export function selectInteractiveGalleryRequest(request) {
@@ -257,7 +269,7 @@ function readWidthValue(value) {
 /**
  * Validate gallery request values.
  *
- * @param  {object}  request
+ * @param  {GalleryCommandRequest}  request
  *     Parsed gallery request.
  * @returns  {void}
  */

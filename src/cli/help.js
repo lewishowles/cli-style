@@ -1,3 +1,5 @@
+// @ts-check
+
 import { help } from "../patterns/help.js";
 
 // The package command's help screen, written as data for `ui.help`.
@@ -55,14 +57,17 @@ const helpData = {
  * Render the package command's help with its current terminal style. Under the JSON
  * profile the help is plain text, because the binary has no JSON form of its help.
  *
- * @param  {object}  ui
+ * @param  {import("../create-cli-style.js").CliStyle}  ui
  *     The renderer configured by the binary.
  * @returns  {string}
  *     CLI help output.
  */
 export function renderHelp(ui) {
 	// ui.help returns its data unchanged under the JSON profile, so render plain text directly.
-	return ui.options.profile === "json"
-		? help(helpData, { ...ui.options, profile: "plain" })
-		: ui.help(helpData);
+	// Both branches use a text profile, so each renderer returns a string.
+	return /** @type {string} */ (
+		ui.options.profile === "json"
+			? help(helpData, { ...ui.options, profile: "plain" })
+			: ui.help(helpData)
+	);
 }
