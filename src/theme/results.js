@@ -1,3 +1,5 @@
+// @ts-check
+
 // Result states shared by primitive and pattern renderers.
 export const resultTypes = {
 	FAILED: "failed",
@@ -107,7 +109,11 @@ export const resultTokens = {
  *     Matching result token, or the unknown token for unsupported values.
  */
 export function getResultToken(resultType) {
-	return resultTokens[resultType] ?? resultTokens[resultTypes.UNKNOWN];
+	return (
+		// Callers may pass any string; one that is not a result type finds no token and falls back to unknown.
+		resultTokens[/** @type {keyof typeof resultTokens} */ (resultType)] ??
+		resultTokens[resultTypes.UNKNOWN]
+	);
 }
 
 /**

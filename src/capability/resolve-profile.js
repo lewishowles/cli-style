@@ -1,16 +1,12 @@
+// @ts-check
+
 import { isProfile, profiles } from "../profiles/profiles.js";
 
 /**
  * Resolve the active output profile from explicit options, flags, and environment.
  *
- * @param  {object}  options
+ * @param  {Pick<import("../create-cli-style.js").CliStyleOptions, "profile" | "argv" | "env">}  options
  *     Profile resolution inputs.
- * @param  {string}  options.profile
- *     Explicit profile name.
- * @param  {string[]}  options.argv
- *     CLI arguments to inspect.
- * @param  {object}  options.env
- *     Environment values to inspect.
  * @returns  {string}
  *     Resolved profile name.
  */

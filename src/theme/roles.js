@@ -1,3 +1,5 @@
+// @ts-check
+
 import { foreground, restoreStyles, style } from "../formatters/ansi.js";
 import { colourTokens, themes } from "./colours.js";
 
@@ -15,6 +17,7 @@ export const textRoles = {
 };
 
 // The styles each role uses: bold, italic, muted text, or the accent colour.
+/** @type {Record<string, { attributes: string[], colour?: string }>} */
 const roleStyles = {
 	[textRoles.ANNOTATION]: { attributes: [], colour: colourTokens.muted },
 	[textRoles.COMMAND]: { attributes: ["bold"] },
@@ -34,7 +37,7 @@ const roleStyles = {
  *     One of the public text roles.
  * @param  {string}  value
  *     Text to render.
- * @param  {object}  options
+ * @param  {Partial<Pick<import("../create-cli-style.js").ResolvedCliStyleOptions, "accent" | "colour" | "profile" | "theme">>}  options
  *     Resolved colour, theme, profile, and accent options.
  * @returns  {string}
  *     Styled text, or the original text when colour is off or the profile is plain or JSON.
@@ -55,7 +58,7 @@ export function renderTextRole(role, value, options = {}) {
 	const roleColour = resolveRoleColour(roleStyle, options);
 
 	const wrappers = roleStyle.attributes.map(
-		(attribute) => (text) => style(text, attribute, options),
+		(attribute) => (/** @type {string} */ text) => style(text, attribute, options),
 	);
 
 	// Colour opens first so every quiet role, including hints, starts with the same dim or grey code.
@@ -81,9 +84,9 @@ export function renderTextRole(role, value, options = {}) {
 /**
  * Pick the colour a role draws: the muted token for quiet roles, the accent for titles and headings.
  *
- * @param  {object}  roleStyle
+ * @param  {{attributes: string[], colour?: string}}  roleStyle
  *     The role's entry from roleStyles.
- * @param  {object}  options
+ * @param  {Partial<Pick<import("../create-cli-style.js").ResolvedCliStyleOptions, "accent" | "theme">>}  options
  *     Resolved theme and optional accent.
  * @returns  {string|undefined}
  *     A colour token or direct colour value, or undefined when the role has no colour.
@@ -99,7 +102,7 @@ function resolveRoleColour(roleStyle, options) {
 /**
  * Pick the user's accent colour for the current theme, or the theme's own accent when none was set.
  *
- * @param  {object}  options
+ * @param  {Partial<Pick<import("../create-cli-style.js").ResolvedCliStyleOptions, "accent" | "theme">>}  options
  *     Resolved theme and optional accent.
  * @returns  {string}
  *     A colour token or direct colour value.

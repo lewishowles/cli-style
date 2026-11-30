@@ -1,23 +1,23 @@
+// @ts-check
+
 import { isTheme, themes } from "../theme/colours.js";
 
 // Default terminal width when no stream width is available.
 const defaultWidth = 80;
 
 // Known terminal signals support a conservative dark palette when no theme is explicit.
-const terminalThemeSignals = ["COLORTERM", "TERM_PROGRAM"];
+const terminalThemeSignals =
+	/** @type {(keyof import("../create-cli-style.js").CliStyleEnvironment)[]} */ ([
+		"COLORTERM",
+		"TERM_PROGRAM",
+	]);
 
 /**
  * Resolve terminal output capabilities from injected args, env, and stream data.
  *
- * @param  {object}  options
+ * @param  {Pick<import("../create-cli-style.js").CliStyleOptions, "argv" | "env" | "stdout" | "theme">}  options
  *     Terminal capability inputs.
- * @param  {string[]}  options.argv
- *     CLI arguments to inspect.
- * @param  {object}  options.env
- *     Environment values to inspect.
- * @param  {object}  options.stdout
- *     Stream-like object with `isTTY` and `columns`.
- * @returns  {object}
+ * @returns  {Omit<import("../create-cli-style.js").ResolvedCliStyleOptions, "profile" | "accent">}
  *     Resolved terminal capabilities.
  */
 export function resolveTerminalCapabilities(options = {}) {
@@ -70,7 +70,7 @@ export function resolveTerminalCapabilities(options = {}) {
 /**
  * Resolve a terminal theme from explicit overrides and terminal signals.
  *
- * @param  {object}  options
+ * @param  {Pick<import("../create-cli-style.js").CliStyleOptions, "argv" | "env" | "theme">}  options
  *     Theme resolution inputs.
  * @returns  {string}
  *     Resolved light or dark theme.
@@ -98,7 +98,7 @@ export function resolveTheme(options = {}) {
 /**
  * Resolve a conservative theme from best-effort terminal signals.
  *
- * @param  {object}  env
+ * @param  {import("../create-cli-style.js").CliStyleEnvironment}  env
  *     Environment values to inspect.
  * @returns  {string|undefined}
  *     Dark theme when a known terminal signal is present.
@@ -114,7 +114,7 @@ function resolveTerminalSignalTheme(env = {}) {
 /**
  * Resolve known COLORFGBG background slots without guessing custom palettes.
  *
- * @param  {string}  colourFgBg
+ * @param  {string|undefined}  colourFgBg
  *     Terminal foreground and background capability string.
  * @returns  {string}
  *     Resolved light, dark, or automatic theme.
@@ -158,7 +158,7 @@ function readThemeFlag(argv) {
 /**
  * Resolve colour support from explicit flags and terminal state.
  *
- * @param  {object}  options
+ * @param  {{usesPlain: boolean, argv: string[], env: import("../create-cli-style.js").CliStyleEnvironment, isDumb: boolean, forceColour: boolean, isTty: boolean}}  options
  *     Colour resolution inputs.
  * @returns  {boolean}
  *     Whether coloured output should be used.
@@ -180,7 +180,7 @@ function resolveColour(options) {
 /**
  * Resolve Unicode support from explicit flags and terminal state.
  *
- * @param  {object}  options
+ * @param  {{usesPlain: boolean, argv: string[], isDumb: boolean}}  options
  *     Unicode resolution inputs.
  * @returns  {boolean}
  *     Whether Unicode symbols should be used.
@@ -196,17 +196,18 @@ function resolveUnicode(options) {
 /**
  * Resolve the terminal width from the output stream, then `COLUMNS`, then a fixed fallback.
  *
- * @param  {number}  streamWidth
+ * @param  {number|undefined}  streamWidth
  *     The column count the output stream reports when it is a terminal.
- * @param  {string}  columns
+ * @param  {string|undefined}  columns
  *     The `COLUMNS` environment value, used when the stream reports no width, such as when
  *     output is piped. Anything other than a positive whole number is ignored.
  * @returns  {number}
  *     Usable terminal width.
  */
 function resolveWidth(streamWidth, columns) {
-	if (Number.isInteger(streamWidth) && streamWidth > 0) {
-		return streamWidth;
+	// Number.isInteger does not narrow the type, so the checked width is cast to a number.
+	if (Number.isInteger(streamWidth) && /** @type {number} */ (streamWidth) > 0) {
+		return /** @type {number} */ (streamWidth);
 	}
 
 	const environmentWidth = Number(columns);

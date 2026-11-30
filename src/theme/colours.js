@@ -1,3 +1,5 @@
+// @ts-check
+
 // Semantic colour roles used by renderers and public integrations.
 export const colourTokens = {
 	accent: "accent",
@@ -32,6 +34,7 @@ const defaultForeground = "default-foreground";
 const ansi256ColourPattern = /^ansi-256:(0|[1-9][0-9]{0,2})$/u;
 
 // Theme palettes keep normal text on the user's terminal foreground.
+/** @type {Record<string, Record<string, string>>} */
 const palettes = {
 	[themes.AUTO]: {
 		accent: defaultForeground,
@@ -237,10 +240,8 @@ export function defaultWeightForTone(tone) {
  *
  * @param  {string}  colourName
  *     Colour token name.
- * @param  {object}  options
+ * @param  {Pick<import("../create-cli-style.js").CliStyleOptions, "theme">}  options
  *     Rendering options.
- * @param  {string}  options.theme
- *     Resolved terminal theme.
  * @returns  {string|null}
  *     ANSI-256, terminal-default, or null when unsupported.
  */
@@ -253,13 +254,14 @@ export function getColourToken(colourName, options = {}) {
  *
  * @param  {string}  tone
  *     Semantic tone name.
- * @param  {object}  options
+ * @param  {Pick<import("../create-cli-style.js").CliStyleOptions, "theme">}  options
  *     Rendering options.
  * @returns  {string|null}
  *     ANSI-256, terminal-default, or null when unsupported.
  */
 export function getToneColour(tone, options = {}) {
-	return getColourToken(toneColours[tone], options);
+	// Callers may pass any tone name; an unknown one finds no colour token.
+	return getColourToken(/** @type {Record<string, string>} */ (toneColours)[tone], options);
 }
 
 /**
@@ -267,7 +269,7 @@ export function getToneColour(tone, options = {}) {
  *
  * @param  {string}  colour
  *     Colour token name, ANSI-256 palette index, or hex colour.
- * @param  {object}  options
+ * @param  {Pick<import("../create-cli-style.js").CliStyleOptions, "theme">}  options
  *     Rendering options.
  * @returns  {string|null}
  *     Resolved formatter colour value when supported.
@@ -289,16 +291,16 @@ export function resolveColourValue(colour, options = {}) {
 /**
  * Check whether a value is a recognised theme name.
  *
- * @param  {string}  theme
+ * @param  {string|undefined}  theme
  *     Candidate theme name.
- * @returns  {boolean}
+ * @returns  {theme is string}
  *     Whether the theme can select a palette.
  */
 export function isTheme(theme) {
 	// The theme names as plain strings, so any string can be checked against them.
 	const themeValues = /** @type {string[]} */ (Object.values(themes));
 
-	return themeValues.includes(theme);
+	return themeValues.includes(/** @type {string} */ (theme));
 }
 
 /**
@@ -308,7 +310,7 @@ export function isTheme(theme) {
  * fallback would put the dark-theme grey on what may be a white background. A missing
  * backgroundKnown counts as reported, so a direct renderer call with theme dark or light keeps the grey.
  *
- * @param  {object}  options
+ * @param  {Partial<Pick<import("../create-cli-style.js").ResolvedCliStyleOptions, "backgroundKnown" | "theme">>}  options
  *     Rendering options with the resolved theme and, from createCliStyle, the backgroundKnown flag.
  * @returns  {boolean}
  *     True when the background was guessed or the theme is neither dark nor light.
@@ -323,7 +325,7 @@ export function shouldDimMuted(options = {}) {
 /**
  * Resolve an unknown theme to the safe automatic palette.
  *
- * @param  {string}  theme
+ * @param  {string|undefined}  theme
  *     Candidate theme name.
  * @returns  {string}
  *     Recognised theme name.

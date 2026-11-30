@@ -16,11 +16,12 @@ const profileValues = new Set(Object.values(profiles));
 /**
  * Check whether a profile name is supported.
  *
- * @param  {string}  profile
+ * @param  {string|undefined}  profile
  *     Profile name to check.
- * @returns  {boolean}
+ * @returns  {profile is string}
  *     Whether the profile is supported.
  */
 export function isProfile(profile) {
-	return profileValues.has(profile);
+	// Set.has accepts any value, so an undefined profile is checked as a string and simply not found.
+	return profileValues.has(/** @type {string} */ (profile));
 }
