@@ -1,3 +1,5 @@
+// @ts-check
+
 import { background, foreground, stripAnsi } from "../formatters/ansi.js";
 import { profiles } from "../profiles/profiles.js";
 import { diffColours } from "../theme/colours.js";
@@ -24,6 +26,7 @@ const diffLineTypes = {
 };
 
 // Full-row fills apply only to colour-enabled terminal text profiles.
+/** @type {Set<import("../shared-options.js").ProfileOption>} */
 const backgroundProfiles = new Set([profiles.DIAGNOSTIC, profiles.HUMAN]);
 
 /**
@@ -96,7 +99,7 @@ export function diffBlock(diff, options = {}) {
  *
  * @param  {*}  lines
  *     Candidate diff lines.
- * @returns  {object[]}
+ * @returns  {DiffLine[]}
  *     Valid diff lines.
  */
 function normaliseLines(lines) {
@@ -127,7 +130,7 @@ function normaliseLineNumber(value) {
 /**
  * Return the stable gutter width for a fully numbered block.
  *
- * @param  {object[]}  lines
+ * @param  {DiffLine[]}  lines
  *     Normalised diff lines.
  * @returns  {number|undefined}
  *     Widest line-number width, or undefined when gutters are unavailable.
@@ -150,9 +153,9 @@ function getGutterWidth(lines) {
 /**
  * Return line numbers visible for one diff type.
  *
- * @param  {object}  line
+ * @param  {DiffLine}  line
  *     Normalised diff line.
- * @returns  {number[]}
+ * @returns  {(number|undefined)[]}
  *     Visible old and new line numbers.
  */
 function getVisibleLineNumbers(line) {
@@ -170,7 +173,7 @@ function getVisibleLineNumbers(line) {
 /**
  * Check whether a line has the numbers required by its diff type.
  *
- * @param  {object}  line
+ * @param  {DiffLine}  line
  *     Normalised diff line.
  * @returns  {boolean}
  *     Whether the line can participate in a numbered gutter.
@@ -202,9 +205,9 @@ function isValidLine(line) {
 /**
  * Render optional diff metadata for the active profile.
  *
- * @param  {object}  diff
+ * @param  {DiffBlockContent}  diff
  *     Structured diff input.
- * @param  {object}  options
+ * @param  {Omit<import("./helpers.js").PatternOptions, "unicode" | "width">}  options
  *     Rendering options.
  * @param  {string}  summary
  *     Optional added and removed line count.
@@ -238,8 +241,10 @@ function renderMetadata(diff, options, summary) {
  *     Metadata value.
  * @param  {string}  summary
  *     Optional change summary.
- * @param  {*}  title
- *     Title value used to avoid duplicating a summary on the path.
+ * @param  {*}  [title]
+ *     The diff title, passed when formatting the path. When it is a non-empty string, the
+ *     summary goes on the title line instead of the path. Leave it out when formatting the
+ *     title itself.
  * @returns  {string}
  *     Metadata value with optional summary.
  */
@@ -250,9 +255,9 @@ function formatMetadataValue(value, summary, title) {
 /**
  * Count added and removed lines already present in the block.
  *
- * @param  {object[]}  lines
+ * @param  {DiffLine[]}  lines
  *     Normalised diff lines.
- * @param  {object}  options
+ * @param  {Omit<import("./helpers.js").PatternOptions, "unicode" | "width">}  options
  *     Rendering options.
  * @returns  {string}
  *     Optional change summary.
@@ -279,9 +284,9 @@ function renderChangeSummary(lines, options) {
 /**
  * Render one diff line with a stable semantic prefix.
  *
- * @param  {object}  line
+ * @param  {DiffLine}  line
  *     Normalised diff line.
- * @param  {object}  options
+ * @param  {Omit<import("./helpers.js").PatternOptions, "unicode" | "width">}  options
  *     Rendering options.
  * @param  {number|undefined}  gutterWidth
  *     Stable gutter width for the block.
@@ -293,7 +298,11 @@ function renderLine(line, options, gutterWidth) {
 	const gutter = gutterWidth === undefined ? "" : renderGutter(line, gutterWidth);
 	const lineValue = `${gutter}${lineType.prefix}${line.text}`;
 	const profile = options.profile ?? profiles.HUMAN;
-	const fill = diffColours[line.type];
+
+	const fill =
+		/** @type {Partial<Record<DiffLine["type"], {background: string, foreground: string}>>} */ (
+			diffColours
+		)[line.type];
 
 	if (options.colour === true && backgroundProfiles.has(profile) && fill !== undefined) {
 		return background(foreground(lineValue, fill.foreground, options), fill.background, options);
@@ -307,7 +316,7 @@ function renderLine(line, options, gutterWidth) {
 /**
  * Render one stable old/new line-number gutter.
  *
- * @param  {object}  line
+ * @param  {DiffLine}  line
  *     Normalised diff line.
  * @param  {number}  width
  *     Widest line-number width in the block.

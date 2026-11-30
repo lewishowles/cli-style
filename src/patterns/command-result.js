@@ -1,3 +1,5 @@
+// @ts-check
+
 import { profiles } from "../profiles/profiles.js";
 import { row } from "../primitives/row.js";
 import { status } from "../primitives/status.js";
@@ -69,9 +71,9 @@ export function commandResult(result, options = {}) {
 /**
  * Render command metadata for human or agent output.
  *
- * @param  {object}  result
+ * @param  {CommandResultContent}  result
  *     Structured command result.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered metadata.

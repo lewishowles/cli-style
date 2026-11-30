@@ -1,3 +1,5 @@
+// @ts-check
+
 import { bulletList } from "../primitives/bullet-list.js";
 import { profiles } from "../profiles/profiles.js";
 import { renderTextRole, textRoles } from "../theme/roles.js";
@@ -51,7 +53,7 @@ export function formatLabel(label, detail, options) {
  *
  * @param  {*}  value
  *     Value to check.
- * @returns  {boolean}
+ * @returns  {value is string}
  *     Whether the value is a non-empty string.
  */
 export function isNonEmptyString(value) {

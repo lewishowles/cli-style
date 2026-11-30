@@ -1,3 +1,5 @@
+// @ts-check
+
 import { profiles } from "../profiles/profiles.js";
 import { status } from "../primitives/status.js";
 import { resultTypes } from "../theme/results.js";
@@ -70,7 +72,10 @@ export function confirmationResult(confirmation, options = {}) {
 	const title = isNonEmptyString(confirmation.title) ? confirmation.title : defaultTitle;
 	const action = isNonEmptyString(confirmation.action) ? confirmation.action : "";
 	const summary = formatLabel(action, confirmation.item, options);
-	const state = confirmationStates[confirmation.state] ?? fallbackState;
+
+	const state =
+		confirmationStates[/** @type {keyof typeof confirmationStates} */ (confirmation.state)] ??
+		fallbackState;
 
 	const detail = isNonEmptyString(confirmation.detail)
 		? renderSection("Detail", [confirmation.detail], options, false)

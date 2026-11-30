@@ -1,3 +1,5 @@
+// @ts-check
+
 import { profiles } from "../profiles/profiles.js";
 import { row } from "../primitives/row.js";
 import {
@@ -72,7 +74,7 @@ export function nextStepBlock(nextStep, options = {}) {
  *
  * @param  {*}  next
  *     Primary next action.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered next action.
@@ -97,7 +99,7 @@ function renderNext(next, options) {
  *
  * @param  {*}  commands
  *     Commands to render.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered commands.

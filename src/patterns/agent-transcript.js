@@ -1,3 +1,5 @@
+// @ts-check
+
 import { profiles } from "../profiles/profiles.js";
 import { chip } from "../primitives/chip.js";
 import { isNonEmptyString, isRecord, normaliseStringList, renderTitle } from "./helpers.js";
@@ -89,7 +91,7 @@ export function agentTranscript(transcript, options = {}) {
  *
  * @param  {*}  entries
  *     Entries to normalise.
- * @returns  {object[]}
+ * @returns  {(TranscriptEntry & {content: string[]})[]}
  *     Valid transcript entries.
  */
 function normaliseEntries(entries) {
@@ -125,15 +127,17 @@ function normaliseContent(content) {
 /**
  * Render one transcript entry for the active profile.
  *
- * @param  {object}  entry
+ * @param  {TranscriptEntry & {content: string[]}}  entry
  *     Transcript entry.
- * @param  {object}  options
+ * @param  {Omit<import("./helpers.js").PatternOptions, "unicode" | "width">}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered transcript entry.
  */
 function renderEntry(entry, options) {
-	const role = transcriptRoles[entry.role] ?? fallbackRole;
+	const role =
+		transcriptRoles[/** @type {keyof typeof transcriptRoles} */ (entry.role)] ?? fallbackRole;
+
 	const label = formatRoleLabel(role.label, entry.name);
 
 	if (options.profile === profiles.AGENT) {
@@ -156,7 +160,7 @@ function renderEntry(entry, options) {
  *     Entry role label.
  * @param  {string[]}  content
  *     Entry content lines.
- * @param  {string}  role
+ * @param  {string|undefined}  role
  *     Machine-facing entry role.
  * @returns  {string}
  *     Markdown transcript entry.

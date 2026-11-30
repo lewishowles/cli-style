@@ -1,3 +1,5 @@
+// @ts-check
+
 import { foreground, stripAnsi } from "../formatters/ansi.js";
 import { wrapText } from "../formatters/wrap.js";
 import { profiles } from "../profiles/profiles.js";

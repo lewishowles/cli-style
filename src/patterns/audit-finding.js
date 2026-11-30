@@ -1,3 +1,5 @@
+// @ts-check
+
 import { profiles } from "../profiles/profiles.js";
 import { row } from "../primitives/row.js";
 import { status } from "../primitives/status.js";
@@ -73,7 +75,7 @@ export function auditFinding(finding, options = {}) {
  *
  * @param  {*}  location
  *     Finding location.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered location.
@@ -100,7 +102,7 @@ function renderLocation(location, options) {
  *     Section title.
  * @param  {*}  value
  *     Section content.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered text section.

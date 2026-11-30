@@ -1,3 +1,5 @@
+// @ts-check
+
 import { visibleWidth } from "../formatters/ansi.js";
 import { wrapText } from "../formatters/wrap.js";
 import { renderTextRole } from "../theme/roles.js";
@@ -103,9 +105,9 @@ export function help(data, options = {}) {
  *     Output lines to extend.
  * @param  {string}  heading
  *     Heading shown above the commands.
- * @param  {string|string[]}  commands
+ * @param  {string|string[]|undefined}  commands
  *     One or more command lines.
- * @param  {object}  options
+ * @param  {Omit<import("./helpers.js").PatternOptions, "unicode">}  options
  *     Text role rendering options.
  * @returns  {void}
  */
@@ -133,11 +135,11 @@ function appendCommands(lines, heading, commands, options) {
  *
  * @param  {string[]}  lines
  *     Output lines to extend.
- * @param  {object}  section
+ * @param  {HelpSection}  section
  *     Heading and term rows.
  * @param  {number}  width
  *     Available terminal columns.
- * @param  {object}  options
+ * @param  {Omit<import("./helpers.js").PatternOptions, "unicode">}  options
  *     Text role rendering options.
  * @returns  {void}
  */
@@ -179,7 +181,7 @@ function appendSection(lines, section, width, options) {
  *
  * @param  {string}  value
  *     Command or term with optional angle or square bracket placeholders.
- * @param  {object}  options
+ * @param  {Omit<import("./helpers.js").PatternOptions, "unicode">}  options
  *     Text role rendering options.
  * @returns  {string}
  *     Command with placeholders styled by role.

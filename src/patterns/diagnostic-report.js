@@ -1,3 +1,5 @@
+// @ts-check
+
 import { profiles } from "../profiles/profiles.js";
 import { status } from "../primitives/status.js";
 import { resultTypes } from "../theme/results.js";
@@ -89,9 +91,9 @@ export function diagnosticReport(report, options = {}) {
 /**
  * Render completed check summaries.
  *
- * @param  {object[]}  checks
+ * @param  {DiagnosticCheck[]|undefined}  checks
  *     Checks to render.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered checks section.
@@ -112,9 +114,9 @@ function renderChecks(checks, options) {
 /**
  * Render diagnostic findings.
  *
- * @param  {object[]}  findings
+ * @param  {DiagnosticFinding[]|undefined}  findings
  *     Findings to render.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered findings section.
@@ -133,9 +135,9 @@ function renderFindings(findings, options) {
 /**
  * Render skipped checks.
  *
- * @param  {object[]}  skippedChecks
+ * @param  {DiagnosticSkippedCheck[]|undefined}  skippedChecks
  *     Skipped checks to render.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered skipped-check section.
@@ -156,9 +158,9 @@ function renderSkippedChecks(skippedChecks, options) {
 /**
  * Render ordered next actions.
  *
- * @param  {string[]}  nextActions
+ * @param  {string[]|undefined}  nextActions
  *     Actions to render.
- * @param  {object}  options
+ * @param  {import("./helpers.js").PatternOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered next-action section.
