@@ -1,3 +1,5 @@
+// @ts-check
+
 import { expandTabs, foreground, padVisible, visibleWidth } from "../formatters/ansi.js";
 import { chartColours } from "../theme/colours.js";
 
@@ -57,9 +59,9 @@ export function barChart(options = {}) {
 /**
  * Return rows with usable labels and values.
  *
- * @param  {object[]}  rows
+ * @param  {BarChartRow[] | undefined}  rows
  *     Requested chart rows.
- * @returns  {object[]}
+ * @returns  {BarChartRow[]}
  *     Valid chart rows.
  */
 function normaliseRows(rows) {
@@ -82,13 +84,13 @@ function normaliseRows(rows) {
 /**
  * Return a usable integer bar width.
  *
- * @param  {number}  width
+ * @param  {number | undefined}  width
  *     Requested bar width.
  * @returns  {number}
  *     Positive integer width.
  */
 function normaliseWidth(width) {
-	if (!Number.isFinite(width)) {
+	if (typeof width !== "number" || !Number.isFinite(width)) {
 		return defaultWidth;
 	}
 
@@ -98,7 +100,7 @@ function normaliseWidth(width) {
 /**
  * Render one aligned chart row.
  *
- * @param  {object}  row
+ * @param  {BarChartRow}  row
  *     Chart row.
  * @param  {number}  labelWidth
  *     Shared label width.
@@ -106,7 +108,7 @@ function normaliseWidth(width) {
  *     Largest absolute chart value.
  * @param  {number}  width
  *     Maximum bar width.
- * @param  {object}  options
+ * @param  {BarChartOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Rendered chart row.
@@ -135,7 +137,7 @@ function renderRow(row, labelWidth, maximum, width, options) {
 /**
  * Return the colour for a chart row.
  *
- * @param  {object}  row
+ * @param  {BarChartRow}  row
  *     Chart row.
  * @returns  {string}
  *     Colour token or hex value.

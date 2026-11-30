@@ -1,3 +1,5 @@
+// @ts-check
+
 import { foreground } from "../formatters/ansi.js";
 import { getResultSymbol, getResultToken, resultTypes } from "../theme/results.js";
 
@@ -100,7 +102,7 @@ export function stepProgress(options = {}) {
 /**
  * Return valid step labels.
  *
- * @param  {string[]}  steps
+ * @param  {string[] | undefined}  steps
  *     Requested step labels.
  * @returns  {string[]}
  *     Non-empty labels.
@@ -116,7 +118,7 @@ function normaliseSteps(steps) {
 /**
  * Return a current index within the step range.
  *
- * @param  {number}  current
+ * @param  {number | undefined}  current
  *     Requested current index.
  * @param  {number}  stepCount
  *     Number of available steps.
@@ -124,7 +126,7 @@ function normaliseSteps(steps) {
  *     Clamped current index.
  */
 function normaliseCurrent(current, stepCount) {
-	if (!Number.isFinite(current)) {
+	if (typeof current !== "number" || !Number.isFinite(current)) {
 		return 0;
 	}
 
@@ -158,7 +160,7 @@ function stateForIndex(index, current) {
  *
  * @param  {string}  state
  *     Step state or result type.
- * @returns  {object}
+ * @returns  {ReturnType<typeof getResultToken> | typeof currentToken}
  *     Symbol and tone token.
  */
 function stepToken(state) {
@@ -182,9 +184,9 @@ function stepToken(state) {
  *
  * @param  {string}  state
  *     Step state or result type.
- * @param  {object}  token
+ * @param  {ReturnType<typeof stepToken>}  token
  *     Resolved step token.
- * @param  {object}  options
+ * @param  {StepOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Step symbol.

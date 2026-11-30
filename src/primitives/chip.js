@@ -1,3 +1,5 @@
+// @ts-check
+
 import { background, foreground, restoreStyles, style } from "../formatters/ansi.js";
 import { chipColours } from "../theme/colours.js";
 
@@ -27,7 +29,13 @@ const fallbackTone = "neutral";
  *     Rendered chip.
  */
 export function chip(label, tone = fallbackTone, options = {}) {
-	const token = chipColours[tone] ?? chipColours[fallbackTone];
+	// Chip tones are any string a user passes, so an unknown tone looks up as missing and falls back to the neutral chip.
+	const palette =
+		/** @type {Record<string, (typeof chipColours)[keyof typeof chipColours] | undefined>} */ (
+			chipColours
+		);
+
+	const token = palette[tone] ?? chipColours[fallbackTone];
 
 	if (options.colour !== true || options.theme === "auto") {
 		return `[${label}]`;

@@ -1,3 +1,5 @@
+// @ts-check
+
 import { foreground } from "../formatters/ansi.js";
 import { getToneColour } from "../theme/colours.js";
 
@@ -31,6 +33,20 @@ const asciiSymbols = "._-:=+*#";
  *     The finite numeric values in time order.
  * @property {number} [width]
  *     The maximum number of plotted samples.
+ */
+
+/**
+ * The lowest and highest values in a trend, and where each first appears.
+ *
+ * @typedef {object} SparklineRange
+ * @property {number} minimum
+ *     The lowest value, which sets the bottom of the shared scale.
+ * @property {number} maximum
+ *     The highest value, which sets the top of the shared scale.
+ * @property {number} minimumIndex
+ *     The position of the first lowest value, which sampling keeps after the latest value when the width allows.
+ * @property {number} maximumIndex
+ *     The position of the first highest value, which sampling keeps after the lowest value when the width allows.
  */
 
 /**
@@ -86,13 +102,13 @@ function normaliseValues(values) {
 /**
  * Return a usable positive integer plot width.
  *
- * @param  {number}  width
+ * @param  {number | undefined}  width
  *     Requested plot width.
  * @returns  {number}
  *     Positive integer width.
  */
 function normaliseWidth(width) {
-	if (!Number.isFinite(width)) {
+	if (typeof width !== "number" || !Number.isFinite(width)) {
 		return defaultWidth;
 	}
 
@@ -104,7 +120,7 @@ function normaliseWidth(width) {
  *
  * @param  {number[]}  values
  *     Finite trend values.
- * @returns  {object}
+ * @returns  {SparklineRange}
  *     Trend range and first extrema indexes.
  */
 function resolveRange(values) {
@@ -140,7 +156,7 @@ function resolveRange(values) {
  *     Finite trend values.
  * @param  {number}  width
  *     Maximum number of plotted samples.
- * @param  {object}  range
+ * @param  {SparklineRange}  range
  *     Shared trend range and extrema indexes.
  * @returns  {number[]}
  *     Sampled values in their original order.
@@ -178,7 +194,7 @@ function sampleValues(values, width, range) {
  *
  * @param  {number}  value
  *     Value to render.
- * @param  {object}  range
+ * @param  {SparklineRange}  range
  *     Full trend range used for the shared scale.
  * @param  {string}  symbols
  *     Graduated characters.
@@ -201,7 +217,7 @@ function renderValue(value, range, symbols) {
  *
  * @param  {string}  trend
  *     Uncoloured trend text.
- * @param  {object}  options
+ * @param  {SparklineOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Trend text with optional ANSI colour.
@@ -211,7 +227,8 @@ function renderTrend(trend, options) {
 		return trend;
 	}
 
-	const tone = getToneColour(options.tone, options) === null ? defaultTone : options.tone;
+	const tone =
+		options.tone && getToneColour(options.tone, options) !== null ? options.tone : defaultTone;
 
 	return foreground(trend, tone, options);
 }

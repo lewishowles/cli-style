@@ -1,3 +1,5 @@
+// @ts-check
+
 import { foreground } from "../formatters/ansi.js";
 import { getToneColour } from "../theme/colours.js";
 
@@ -55,8 +57,8 @@ export function progressBar(options = {}) {
 		return `[${filled}${empty}] ${numericText}`;
 	}
 
-	const tone = getToneColour(options.tone) === null ? defaultTone : options.tone;
-	const renderedFilled = filled === "" ? "" : foreground(filled, tone ?? defaultTone, options);
+	const tone = options.tone && getToneColour(options.tone) !== null ? options.tone : defaultTone;
+	const renderedFilled = filled === "" ? "" : foreground(filled, tone, options);
 	const renderedEmpty = empty === "" ? "" : foreground(empty, "muted", options);
 
 	return `[${renderedFilled}${renderedEmpty}] ${numericText}`;
@@ -65,9 +67,9 @@ export function progressBar(options = {}) {
 /**
  * Return progress characters for the active capability.
  *
- * @param  {object}  options
+ * @param  {ProgressBarOptions}  options
  *     Rendering options.
- * @returns  {object}
+ * @returns  {{filled: string, empty: string}}
  *     Filled and empty progress symbols.
  */
 function barSymbols(options) {
@@ -87,13 +89,13 @@ function barSymbols(options) {
 /**
  * Return a usable maximum.
  *
- * @param  {number}  maximum
+ * @param  {number | undefined}  maximum
  *     Requested maximum.
  * @returns  {number}
  *     Positive finite maximum.
  */
 function normaliseMaximum(maximum) {
-	if (!Number.isFinite(maximum) || maximum <= 0) {
+	if (typeof maximum !== "number" || !Number.isFinite(maximum) || maximum <= 0) {
 		return defaultMaximum;
 	}
 
@@ -103,25 +105,25 @@ function normaliseMaximum(maximum) {
 /**
  * Return a usable progress value.
  *
- * @param  {number}  value
+ * @param  {number | undefined}  value
  *     Requested progress value.
  * @returns  {number}
  *     Finite progress value.
  */
 function normaliseValue(value) {
-	return Number.isFinite(value) ? value : 0;
+	return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 /**
  * Return a usable integer bar width.
  *
- * @param  {number}  width
+ * @param  {number | undefined}  width
  *     Requested bar width.
  * @returns  {number}
  *     Positive integer width.
  */
 function normaliseWidth(width) {
-	if (!Number.isFinite(width)) {
+	if (typeof width !== "number" || !Number.isFinite(width)) {
 		return defaultWidth;
 	}
 
