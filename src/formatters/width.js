@@ -1,3 +1,5 @@
+// @ts-check
+
 // Default terminal width used when no usable width is provided.
 export const defaultWidth = 80;
 
@@ -7,15 +9,15 @@ export const minimumWidth = 20;
 /**
  * Resolve a usable terminal width.
  *
- * @param  {*}  width
+ * @param  {unknown}  width
  *     Caller-provided width.
- * @param  {object}  options
+ * @param  {object}  [options]
  *     Width bounds.
- * @param  {number}  options.defaultWidth
+ * @param  {number}  [options.defaultWidth]
  *     Width to use when the input is unusable.
  * @param  {number}  [options.maxWidth]
  *     Optional maximum width.
- * @param  {number}  options.minWidth
+ * @param  {number}  [options.minWidth]
  *     Minimum accepted width.
  * @returns  {number}
  *     Integer width within the requested bounds.
@@ -36,7 +38,7 @@ export function normaliseWidth(width, options = {}) {
 /**
  * Resolve a positive numeric bound.
  *
- * @param  {*}  value
+ * @param  {unknown}  value
  *     Caller-provided bound.
  * @param  {number}  fallback
  *     Bound to use when value is unusable.
@@ -56,7 +58,7 @@ function normaliseBound(value, fallback) {
 /**
  * Resolve an optional maximum width.
  *
- * @param  {*}  value
+ * @param  {unknown}  value
  *     Caller-provided maximum width.
  * @returns  {number|null}
  *     Positive integer maximum or null.

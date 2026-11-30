@@ -1,4 +1,14 @@
+// @ts-check
+
 import { ansiPattern, expandTabs, visibleWidth } from "./ansi.js";
+
+/**
+ * A piece of text measured for terminal wrapping.
+ *
+ * @typedef {object} WrapToken
+ * @property {string} value The token text.
+ * @property {number} visibleWidth The columns the token takes up on screen.
+ */
 
 // Width used when a caller doesn't provide one.
 const defaultWrapWidth = 64;
@@ -25,6 +35,7 @@ export function wrapText(text, width = defaultWrapWidth) {
 	const tokens = tokenise(expandTabs(String(text)));
 	const lines = [];
 
+	/** @type {WrapToken[]} */
 	let line = [];
 
 	for (const token of tokens) {
@@ -82,7 +93,7 @@ function resolveWrapWidth(width) {
  *
  * @param  {string}  text
  *     Text to tokenise.
- * @returns  {object[]}
+ * @returns  {WrapToken[]}
  *     Tokens, each with a `value` and its `visibleWidth`.
  */
 function tokenise(text) {
@@ -109,7 +120,7 @@ function tokenise(text) {
  * joined emoji and accented letters whole. Line breaks, including Windows CR+LF,
  * take no columns.
  *
- * @param  {object[]}  tokens
+ * @param  {WrapToken[]}  tokens
  *     Token list to append to.
  * @param  {string}  text
  *     Plain text, with no ANSI escape sequences.
@@ -127,7 +138,7 @@ function appendTextTokens(tokens, text) {
 /**
  * Sum the visible width of a list of tokens.
  *
- * @param  {object[]}  tokens
+ * @param  {WrapToken[]}  tokens
  *     Tokens to measure.
  * @returns  {number}
  *     Total visible width.
@@ -139,7 +150,7 @@ function tokensWidth(tokens) {
 /**
  * Find the index of the last whitespace token, to break a line at a word boundary.
  *
- * @param  {object[]}  tokens
+ * @param  {WrapToken[]}  tokens
  *     Tokens to search.
  * @returns  {number}
  *     Index of the last whitespace token, or -1 when none is found.
@@ -160,7 +171,7 @@ function findLastWhitespace(tokens) {
  * Find the index to split at when a line has no whitespace to break on.
  * A single character wider than the limit stays whole on its own line.
  *
- * @param  {object[]}  tokens
+ * @param  {WrapToken[]}  tokens
  *     Tokens to search.
  * @param  {number}  width
  *     Maximum visible width for the first segment.
@@ -186,9 +197,9 @@ function findHardSplitIndex(tokens, width) {
 /**
  * Remove leading whitespace tokens from a wrapped continuation line.
  *
- * @param  {object[]}  tokens
+ * @param  {WrapToken[]}  tokens
  *     Tokens to trim.
- * @returns  {object[]}
+ * @returns  {WrapToken[]}
  *     Tokens with leading whitespace removed.
  */
 function trimLeadingWhitespace(tokens) {
@@ -216,7 +227,7 @@ function trimLeadingWhitespace(tokens) {
 /**
  * Join a list of tokens back into a string.
  *
- * @param  {object[]}  tokens
+ * @param  {WrapToken[]}  tokens
  *     Tokens to render.
  * @returns  {string}
  *     Rendered text.

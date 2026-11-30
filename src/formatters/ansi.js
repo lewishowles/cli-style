@@ -1,6 +1,24 @@
+// @ts-check
+
 import { eastAsianWidth } from "get-east-asian-width";
 
 import { colourTokens, resolveColourValue, shouldDimMuted } from "../theme/colours.js";
+
+/**
+ * Options used when adding an ANSI colour.
+ *
+ * @typedef {object} AnsiColourOptions
+ * @property {import("../create-cli-style.js").CliStyleOptions["colour"]} [colour] Whether ANSI colour is applied.
+ * @property {import("../create-cli-style.js").ResolvedCliStyleOptions["theme"]} [theme] The selected terminal theme.
+ * @property {import("../create-cli-style.js").ResolvedCliStyleOptions["backgroundKnown"]} [backgroundKnown] Whether the terminal background was identified rather than guessed.
+ */
+
+/**
+ * Options used when adding a basic ANSI text style.
+ *
+ * @typedef {object} AnsiStyleOptions
+ * @property {import("../create-cli-style.js").CliStyleOptions["colour"]} [colour] Whether ANSI styling is applied.
+ */
 
 // ANSI reset sequence used after coloured output.
 const reset = "\u001b[0m";
@@ -57,6 +75,7 @@ const emojiPattern = /[\p{Emoji_Presentation}\uFE0F]/u;
 const zeroWidthPattern = /^[\p{Mark}\p{Default_Ignorable_Code_Point}]+$/u;
 
 // ANSI style sequences supported before primitive renderers exist.
+/** @type {Record<string, string>} */
 const styleCodes = {
 	bold: "\u001b[1m",
 	dim: "\u001b[2m",
@@ -70,10 +89,8 @@ const styleCodes = {
  *     Text to wrap.
  * @param  {keyof typeof colourTokens | `ansi-256:${number}` | `#${string}` | (string & {})}  colour
  *     Semantic colour name, ANSI-256 palette index, or hex colour.
- * @param  {object}  options
+ * @param  {AnsiColourOptions}  options
  *     Formatting options.
- * @param  {boolean}  [options.colour]
- *     Whether ANSI colour should be applied.
  * @returns  {string}
  *     Coloured text, or the original text when colour is disabled. The muted token draws dim
  *     text instead of the palette grey when the background was guessed or the theme is auto.
@@ -93,10 +110,8 @@ export function foreground(value, colour, options = {}) {
  *     Text to wrap.
  * @param  {keyof typeof colourTokens | `ansi-256:${number}` | `#${string}` | (string & {})}  colour
  *     Semantic colour name, ANSI-256 palette index, or hex colour.
- * @param  {object}  options
+ * @param  {AnsiColourOptions}  options
  *     Formatting options.
- * @param  {boolean}  [options.colour]
- *     Whether ANSI colour should be applied.
  * @returns  {string}
  *     Coloured text, or the original text when colour is disabled.
  */
@@ -111,10 +126,8 @@ export function background(value, colour, options = {}) {
  *     Text to wrap.
  * @param  {string}  style
  *     Style name to apply.
- * @param  {object}  options
+ * @param  {AnsiStyleOptions}  options
  *     Formatting options.
- * @param  {boolean}  [options.colour]
- *     Whether ANSI style should be applied.
  * @returns  {string}
  *     Styled text, or the original text when styling is disabled.
  */
@@ -277,7 +290,11 @@ export function visibleWidth(value) {
 			continue;
 		}
 
-		if (eastAsianWidth(segment.codePointAt(0)) === 2 || emojiPattern.test(segment)) {
+		// A grapheme segment always has a first code point.
+		if (
+			eastAsianWidth(/** @type {number} */ (segment.codePointAt(0))) === 2 ||
+			emojiPattern.test(segment)
+		) {
 			width += 2;
 			continue;
 		}
@@ -326,8 +343,10 @@ export function sliceVisible(value, width) {
 	const parts = value.split(ansiSplitPattern);
 
 	// The link open at the current position, with the sequences that close and reopen it.
+	/** @type {{closer: string, opener: string}|null} */
 	let activeLink = null;
 	// The colour and style codes in effect at the current position, in the order they were set.
+	/** @type {string[]} */
 	let activeStyles = [];
 	// The columns filled so far.
 	let columns = 0;
@@ -391,15 +410,20 @@ export function sliceVisible(value, width) {
  *     Text to wrap.
  * @param  {string}  colour
  *     Colour token name, ANSI-256 palette index, or hex colour.
- * @param  {object}  options
+ * @param  {AnsiColourOptions}  options
  *     Formatting options.
- * @param  {Function}  createCode
+ * @param  {(colour: string) => string}  createCode
  *     Function that creates the ANSI opening sequence.
  * @returns  {string}
  *     Coloured text, or the original text when colour is disabled.
  */
 function wrapColour(value, colour, options, createCode) {
-	const resolvedColour = resolveColourValue(colour, options);
+	// The resolved theme is typed as any string, but the resolver's settings type lists the theme
+	// names. Passing it through is safe because the resolver checks the name before using it.
+	const resolvedColour = resolveColourValue(
+		colour,
+		/** @type {Pick<import("../create-cli-style.js").CliStyleOptions, "theme">} */ (options),
+	);
 
 	if (options.colour !== true || resolvedColour === null) {
 		return value;
@@ -457,7 +481,7 @@ function createBackgroundCode(colour) {
  *
  * @param  {string}  colour
  *     Hex colour value.
- * @returns  {object}
+ * @returns  {{blue: number, green: number, red: number}}
  *     Red, green, and blue values.
  */
 function parseHexColour(colour) {
