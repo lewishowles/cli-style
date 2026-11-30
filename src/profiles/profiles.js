@@ -18,7 +18,7 @@ const profileValues = new Set(Object.values(profiles));
  *
  * @param  {string|undefined}  profile
  *     Profile name to check.
- * @returns  {profile is string}
+ * @returns  {profile is import("../shared-options.js").ProfileOption}
  *     Whether the profile is supported.
  */
 export function isProfile(profile) {

@@ -418,12 +418,7 @@ export function sliceVisible(value, width) {
  *     Coloured text, or the original text when colour is disabled.
  */
 function wrapColour(value, colour, options, createCode) {
-	// The resolved theme is typed as any string, but the resolver's settings type lists the theme
-	// names. Passing it through is safe because the resolver checks the name before using it.
-	const resolvedColour = resolveColourValue(
-		colour,
-		/** @type {Pick<import("../create-cli-style.js").CliStyleOptions, "theme">} */ (options),
-	);
+	const resolvedColour = resolveColourValue(colour, options);
 
 	if (options.colour !== true || resolvedColour === null) {
 		return value;

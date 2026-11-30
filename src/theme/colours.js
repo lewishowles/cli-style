@@ -269,7 +269,7 @@ export function getToneColour(tone, options = {}) {
  *
  * @param  {string}  colour
  *     Colour token name, ANSI-256 palette index, or hex colour.
- * @param  {Pick<import("../create-cli-style.js").CliStyleOptions, "theme">}  options
+ * @param  {Partial<Pick<import("../create-cli-style.js").ResolvedCliStyleOptions, "theme">>}  options
  *     Rendering options.
  * @returns  {string|null}
  *     Resolved formatter colour value when supported.
@@ -293,7 +293,7 @@ export function resolveColourValue(colour, options = {}) {
  *
  * @param  {string|undefined}  theme
  *     Candidate theme name.
- * @returns  {theme is string}
+ * @returns  {theme is import("../shared-options.js").ThemeOption}
  *     Whether the theme can select a palette.
  */
 export function isTheme(theme) {

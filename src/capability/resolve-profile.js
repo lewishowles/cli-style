@@ -7,7 +7,7 @@ import { isProfile, profiles } from "../profiles/profiles.js";
  *
  * @param  {Pick<import("../create-cli-style.js").CliStyleOptions, "profile" | "argv" | "env">}  options
  *     Profile resolution inputs.
- * @returns  {string}
+ * @returns  {import("../shared-options.js").ProfileOption}
  *     Resolved profile name.
  */
 export function resolveProfile(options = {}) {

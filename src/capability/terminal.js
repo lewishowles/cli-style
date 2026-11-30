@@ -72,7 +72,7 @@ export function resolveTerminalCapabilities(options = {}) {
  *
  * @param  {Pick<import("../create-cli-style.js").CliStyleOptions, "argv" | "env" | "theme">}  options
  *     Theme resolution inputs.
- * @returns  {string}
+ * @returns  {import("../shared-options.js").ThemeOption}
  *     Resolved light or dark theme.
  */
 export function resolveTheme(options = {}) {
@@ -100,7 +100,7 @@ export function resolveTheme(options = {}) {
  *
  * @param  {import("../create-cli-style.js").CliStyleEnvironment}  env
  *     Environment values to inspect.
- * @returns  {string|undefined}
+ * @returns  {import("../shared-options.js").ThemeOption|undefined}
  *     Dark theme when a known terminal signal is present.
  */
 function resolveTerminalSignalTheme(env = {}) {
@@ -116,7 +116,7 @@ function resolveTerminalSignalTheme(env = {}) {
  *
  * @param  {string|undefined}  colourFgBg
  *     Terminal foreground and background capability string.
- * @returns  {string}
+ * @returns  {import("../shared-options.js").ThemeOption}
  *     Resolved light, dark, or automatic theme.
  */
 function resolveColourFgBgTheme(colourFgBg) {
@@ -138,7 +138,7 @@ function resolveColourFgBgTheme(colourFgBg) {
  *
  * @param  {string[]}  argv
  *     CLI arguments to inspect.
- * @returns  {string|undefined}
+ * @returns  {import("../shared-options.js").ThemeOption|undefined}
  *     Explicit theme when present.
  */
 function readThemeFlag(argv) {

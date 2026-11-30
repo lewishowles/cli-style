@@ -1,3 +1,5 @@
+// @ts-check
+
 import { foreground } from "../formatters/ansi.js";
 import { profiles } from "../profiles/profiles.js";
 import { status } from "../primitives/status.js";
@@ -18,7 +20,9 @@ const hideCursor = `${escapeCharacter}[?25l`;
 const showCursor = `${escapeCharacter}[?25h`;
 const clearLine = `\r${escapeCharacter}[2K`;
 
-// Profiles that always use the static, non-animated spinner output.
+// Profiles that always use the static, non-animated spinner output. The Set also
+// accepts undefined so a missing profile can be checked and remains interactive.
+/** @type {Set<import("../shared-options.js").ProfileOption | undefined>} */
 const nonInteractiveProfiles = new Set([
 	profiles.AGENT,
 	profiles.CI,
@@ -26,7 +30,27 @@ const nonInteractiveProfiles = new Set([
 	profiles.PLAIN,
 ]);
 
+/**
+ * Settings for how the spinner looks and where it writes. The stream defaults to `process.stderr`.
+ *
+ * @typedef {Partial<Pick<import("../create-cli-style.js").ResolvedCliStyleOptions, "backgroundKnown" | "colour" | "isTty" | "profile" | "theme" | "unicode">> & {stream?: {write: (chunk: string) => unknown}}} SpinnerOptions
+ */
+
+/**
+ * The active spinner's output, text and timer.
+ *
+ * @typedef {object} SpinnerState
+ * @property {boolean} active Whether the spinner can still print.
+ * @property {number} frameIndex The next frame's position.
+ * @property {boolean} interactive Whether frames redraw in place.
+ * @property {SpinnerOptions} options The options used for each rendered line.
+ * @property {NonNullable<SpinnerOptions["stream"]>} stream The stream receiving output.
+ * @property {string} text The current spinner text.
+ * @property {ReturnType<typeof setInterval> | null} timer The frame timer while animation runs.
+ */
+
 // Spinner currently writing output; only one may be active at a time.
+/** @type {SpinnerState | null} */
 let runningSpinner = null;
 
 // Whether the process-exit cleanup listener has been registered.
@@ -37,19 +61,9 @@ let cleanupRegistered = false;
  *
  * @param  {string}  text
  *     Initial spinner text.
- * @param  {object}  options
+ * @param  {SpinnerOptions}  options
  *     Rendering and capability options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {boolean}  options.isTty
- *     Whether stdout is an interactive terminal.
- * @param  {string}  options.profile
- *     Resolved output profile.
- * @param  {object}  options.stream
- *     Writable stream the spinner writes to. Defaults to `process.stderr`.
- * @param  {boolean}  options.unicode
- *     Whether Unicode symbols should be used.
- * @returns  {object}
+ * @returns  {import("../create-cli-style.js").CliSpinnerHandle}
  *     Handle with `update`, `succeed`, `fail`, and `stop` methods.
  */
 export function spinner(text, options = {}) {
@@ -57,6 +71,7 @@ export function spinner(text, options = {}) {
 		throw new Error("A spinner is already active; stop it before starting another.");
 	}
 
+	/** @type {SpinnerState} */
 	const state = {
 		active: true,
 		frameIndex: 0,
@@ -82,13 +97,14 @@ export function spinner(text, options = {}) {
 /**
  * Run an async task behind a spinner, resolving or rejecting it unchanged.
  *
+ * @template T
  * @param  {string}  text
  *     Spinner text shown while the task runs.
- * @param  {Function}  fn
+ * @param  {() => T | Promise<T>}  fn
  *     Async task to run.
- * @param  {object}  options
+ * @param  {SpinnerOptions}  options
  *     Rendering and capability options, forwarded to `spinner()`.
- * @returns  {Promise<*>}
+ * @returns  {Promise<Awaited<T>>}
  *     Resolved value of `fn`, or its rejection rethrown after cleanup.
  */
 export async function runSpinner(text, fn, options = {}) {
@@ -116,12 +132,8 @@ export async function runSpinner(text, fn, options = {}) {
  *     Spinner text to show alongside the frame glyph.
  * @param  {number}  frameIndex
  *     Frame position to render.
- * @param  {object}  options
+ * @param  {SpinnerOptions}  options
  *     Rendering options.
- * @param  {boolean}  options.colour
- *     Whether ANSI colour should be applied.
- * @param  {boolean}  options.unicode
- *     Whether Unicode symbols should be used.
  * @returns  {string}
  *     Rendered frame line.
  */
@@ -136,7 +148,7 @@ export function renderSpinnerFrame(text, frameIndex, options = {}) {
 /**
  * Determine whether a spinner should animate on the current output target.
  *
- * @param  {object}  options
+ * @param  {SpinnerOptions}  options
  *     Rendering and capability options.
  * @returns  {boolean}
  *     Whether the spinner can animate.
@@ -148,7 +160,7 @@ function isInteractive(options) {
 /**
  * Write the initial spinner output for a state, starting the frame timer when interactive.
  *
- * @param  {object}  state
+ * @param  {SpinnerState}  state
  *     Spinner state to start.
  * @returns  {void}
  */
@@ -171,7 +183,7 @@ function startSpinnerState(state) {
 /**
  * Advance and redraw the animated frame for a state.
  *
- * @param  {object}  state
+ * @param  {SpinnerState}  state
  *     Spinner state to advance.
  * @returns  {void}
  */
@@ -184,7 +196,7 @@ function tickSpinnerState(state) {
 /**
  * Redraw the current animated frame in place.
  *
- * @param  {object}  state
+ * @param  {SpinnerState}  state
  *     Spinner state to render.
  * @returns  {void}
  */
@@ -197,7 +209,7 @@ function renderFrame(state) {
 /**
  * Update the text shown by an active spinner.
  *
- * @param  {object}  state
+ * @param  {SpinnerState}  state
  *     Spinner state to update.
  * @param  {string}  nextText
  *     Replacement spinner text.
@@ -218,7 +230,7 @@ function updateSpinnerState(state, nextText) {
 /**
  * Stop a spinner without printing a result line.
  *
- * @param  {object}  state
+ * @param  {SpinnerState}  state
  *     Spinner state to stop.
  * @returns  {void}
  */
@@ -242,11 +254,11 @@ function stopSpinnerState(state) {
 /**
  * Stop a spinner and print a success or fail result line.
  *
- * @param  {object}  state
+ * @param  {SpinnerState}  state
  *     Spinner state to finish.
  * @param  {string}  resultType
  *     Result type to display, from `resultTypes`.
- * @param  {string}  finalText
+ * @param  {string|undefined}  finalText
  *     Optional replacement text for the result line.
  * @returns  {void}
  */
@@ -275,7 +287,7 @@ function finishSpinnerState(state, resultType, finalText) {
 /**
  * Clear an active state's frame timer, when one exists.
  *
- * @param  {object}  state
+ * @param  {SpinnerState}  state
  *     Spinner state to clear.
  * @returns  {void}
  */

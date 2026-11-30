@@ -1,3 +1,5 @@
+// @ts-check
+
 import { resolveProfile } from "./capability/resolve-profile.js";
 import { resolveTerminalCapabilities } from "./capability/terminal.js";
 import { runSpinner, spinner as startSpinner } from "./interactive/spinner.js";
@@ -56,10 +58,10 @@ const hexColourPattern = /^#[\da-f]{6}$/iu;
  * @property {boolean} isCi Whether CI is active.
  * @property {boolean} isDumb Whether TERM is "dumb".
  * @property {boolean} isTty Whether stdout is an interactive terminal.
- * @property {string} theme The selected light or dark theme.
+ * @property {import("./shared-options.js").ThemeOption} theme The selected light or dark theme.
  * @property {boolean} unicode Whether Unicode symbols are enabled.
  * @property {number} width The output width in columns.
- * @property {string} profile The selected output profile.
+ * @property {import("./shared-options.js").ProfileOption} profile The selected output profile.
  * @property {CliStyleOptions["accent"]} [accent] The colour for headings and titles when provided.
  */
 
@@ -115,6 +117,7 @@ export function createCliStyle(options = {}) {
 		throw new TypeError("accent must be a colour or a { light, dark } colour pair");
 	}
 
+	/** @type {ResolvedCliStyleOptions} */
 	const resolvedOptions = {
 		...capabilities,
 		profile: resolveProfile(options),
@@ -125,12 +128,16 @@ export function createCliStyle(options = {}) {
 	applyExplicitOption(resolvedOptions, options, "unicode");
 	applyExplicitOption(resolvedOptions, options, "width");
 
-	const spinner = (text, spinnerOptions = {}) =>
+	const spinner = (
+		/** @type {string} */ text,
+		/** @type {CliSpinnerOptions} */ spinnerOptions = {},
+	) =>
 		startSpinner(text, {
 			...resolvedOptions,
 			...spinnerOptions,
 		});
 
+	/** @type {CliStyleSpinner["run"]} */
 	spinner.run = (text, fn, spinnerOptions = {}) =>
 		runSpinner(text, fn, {
 			...resolvedOptions,
@@ -159,9 +166,9 @@ export function createCliStyle(options = {}) {
 /**
  * Check that an accent resolves to a supported colour on each requested theme.
  *
- * @param  {string|object}  accent
+ * @param  {NonNullable<CliStyleOptions["accent"]>}  accent
  *     A shared colour or a light and dark colour pair.
- * @param  {object}  options
+ * @param  {Pick<ResolvedCliStyleOptions, "theme">}  options
  *     Resolved terminal options for colour tokens.
  * @returns  {boolean}
  *     Whether both themes can render the accent.
@@ -184,7 +191,7 @@ function isValidAccent(accent, options) {
  *
  * @param  {string}  colour
  *     Accent colour to check.
- * @param  {object}  options
+ * @param  {Pick<ResolvedCliStyleOptions, "theme">}  options
  *     Resolved terminal options for colour tokens.
  * @returns  {boolean}
  *     Whether the formatter can render the colour.
@@ -202,17 +209,19 @@ function isValidAccentColour(colour, options) {
 /**
  * Apply an explicit option override when provided.
  *
- * @param  {object}  target
+ * @param  {ResolvedCliStyleOptions}  target
  *     Resolved options to update.
- * @param  {object}  source
+ * @param  {CliStyleOptions}  source
  *     Caller-provided options.
- * @param  {string}  key
+ * @param  {"accent" | "colour" | "unicode" | "width"}  key
  *     Option key to copy.
  * @returns  {void}
  */
 function applyExplicitOption(target, source, key) {
 	if (Object.hasOwn(source, key)) {
-		target[key] = source[key];
+		// TypeScript can't tell that both objects share a value type for the given key, so the assignment
+		// goes through a plain record type.
+		/** @type {Record<string, unknown>} */ (target)[key] = source[key];
 	}
 }
 
