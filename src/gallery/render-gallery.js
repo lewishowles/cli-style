@@ -1,3 +1,5 @@
+// @ts-check
+
 import { agentTranscript } from "../patterns/agent-transcript.js";
 import { auditFinding } from "../patterns/audit-finding.js";
 import { commandResult } from "../patterns/command-result.js";
@@ -29,6 +31,25 @@ import { table } from "../primitives/table.js";
 import { createReporter } from "../reporters/create-reporter.js";
 import { resultTypes } from "../theme/results.js";
 import { renderTextRole, textRoles } from "../theme/roles.js";
+
+/**
+ * The style settings the gallery passes to each renderer, plus the widths of its fixed-size examples.
+ * The json profile is left out because the gallery always renders text.
+ *
+ * @typedef {Omit<Partial<import("../create-cli-style.js").ResolvedCliStyleOptions>, "profile"> & {barWidth?: number, dividerWidth?: number, profile?: Exclude<import("../shared-options.js").ProfileOption, "json">}} GalleryOptions
+ */
+
+/**
+ * What the gallery should show: every style, one section, or one example, at an optional width.
+ *
+ * @typedef {object} GalleryRequest
+ * @property {number} [width] The maximum width of each output line.
+ * @property {string} [variant] The terminal capability variant to show.
+ * @property {boolean} [variants] Whether to show every capability variant.
+ * @property {boolean} [matrix] Another way to ask for every capability variant.
+ * @property {string} [section] The section to show.
+ * @property {string} [fixture] The named example to show.
+ */
 
 // Chip tone examples should expose every configured pill colour.
 const chipToneExamples = [
@@ -94,9 +115,11 @@ const statusExamples = [
 ];
 
 // Panel examples should expose every configured semantic accent.
+/** @type {import("../primitives/panel.js").PanelToneOption[]} */
 const panelToneExamples = ["info", "success", "warning", "danger"];
 
 // Progress examples expose common completion states and semantic tones.
+/** @type {{tone: import("../shared-options.js").ResultToneOption, value: number}[]} */
 const progressExamples = [
 	{
 		tone: "info",
@@ -148,9 +171,9 @@ export const galleryFixtures = [
 /**
  * Render the read-only style gallery.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
- * @param  {object}  request
+ * @param  {GalleryRequest}  request
  *     Gallery selection request.
  * @returns  {string}
  *     Gallery output.
@@ -183,9 +206,9 @@ export function renderGallery(options = {}, request = {}) {
  *
  * @param  {string}  variant
  *     Variant name.
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
- * @param  {object}  request
+ * @param  {GalleryRequest}  request
  *     Gallery selection request.
  * @returns  {string}
  *     Variant gallery output.
@@ -221,9 +244,9 @@ function renderVariant(variant, options, request) {
  *
  * @param  {string}  variant
  *     Variant name.
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Base rendering options.
- * @returns  {object}
+ * @returns  {{options: GalleryOptions, title: string}}
  *     Variant title and options.
  */
 function resolveVariant(variant, options) {
@@ -281,7 +304,7 @@ function joinSections(sections) {
  *
  * @param  {number}  width
  *     Requested gallery width.
- * @returns  {object}
+ * @returns  {{barWidth: number, dividerWidth: number}}
  *     Width options for fixed-width renderers.
  */
 function galleryWidthOptions(width) {
@@ -334,25 +357,28 @@ function clampLine(line, width) {
 /**
  * Render composed output pattern examples.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
- * @param  {string}  fixture
+ * @param  {string}  [fixture]
  *     Optional fixture name.
  * @returns  {string}
  *     Pattern gallery output.
  */
 function renderPatterns(options, fixture) {
-	const audit = auditFinding(
-		{
-			evidence: ["Text contrast measures 3.2:1", "Body text requires at least 4.5:1"],
-			finding: "Muted text has insufficient contrast",
-			location: "src/components/StatusCard.vue:42",
-			recommendation: "Use the standard foreground token.",
-			references: ["WCAG 2.2 SC 1.4.3"],
-			result: resultTypes.FAILED,
-			title: "Accessibility audit",
-		},
-		options,
+	// The gallery never uses the json profile, so this renderer returns text.
+	const audit = /** @type {string} */ (
+		auditFinding(
+			{
+				evidence: ["Text contrast measures 3.2:1", "Body text requires at least 4.5:1"],
+				finding: "Muted text has insufficient contrast",
+				location: "src/components/StatusCard.vue:42",
+				recommendation: "Use the standard foreground token.",
+				references: ["WCAG 2.2 SC 1.4.3"],
+				result: resultTypes.FAILED,
+				title: "Accessibility audit",
+			},
+			options,
+		)
 	);
 
 	const compactTableData = {
@@ -386,120 +412,139 @@ function renderPatterns(options, fixture) {
 		title: "Package updates",
 	};
 
-	const compactTable = compactDataTable(compactTableData, options);
+	// The gallery never uses the json profile, so this renderer returns text.
+	const compactTable = /** @type {string} */ (compactDataTable(compactTableData, options));
 
-	const narrowCompactTable = compactDataTable(compactTableData, {
-		...options,
-		width: 20,
-	});
-
-	const confirmation = confirmationResult(
-		{
-			action: "Delete project",
-			detail: "Project and 12 files removed.",
-			item: "Website refresh",
-			state: "confirmed",
-		},
-		options,
+	// The gallery never uses the json profile, so this renderer returns text.
+	const narrowCompactTable = /** @type {string} */ (
+		compactDataTable(compactTableData, {
+			...options,
+			width: 20,
+		})
 	);
 
-	const command = commandResult(
-		{
-			command: "bun run test:unit",
-			details: ["121 tests passed", "Log saved to .agent/diagnostics/test-unit.log"],
-			duration: "158 ms",
-			exitCode: 0,
-			result: resultTypes.SUCCESS,
-			summary: "Unit tests passed",
-			title: "Unit test command",
-		},
-		options,
+	// The gallery never uses the json profile, so this renderer returns text.
+	const confirmation = /** @type {string} */ (
+		confirmationResult(
+			{
+				action: "Delete project",
+				detail: "Project and 12 files removed.",
+				item: "Website refresh",
+				state: "confirmed",
+			},
+			options,
+		)
 	);
 
-	const report = diagnosticReport(
-		{
-			checks: [
-				{
-					detail: "184 tests",
-					name: "unit",
-					result: resultTypes.SUCCESS,
-				},
-				{
-					detail: "2 failures",
-					name: "type-check",
-					result: resultTypes.FAILED,
-				},
-			],
-			findings: [
-				{
-					message: "Coverage below target",
-					result: resultTypes.WARNING,
-				},
-			],
-			nextActions: ["Review failing checks", "Re-run diagnostics"],
-			skippedChecks: [
-				{
-					name: "e2e",
-					reason: "Browser unavailable",
-				},
-			],
-			title: "Project diagnostics",
-		},
-		options,
+	// The gallery never uses the json profile, so this renderer returns text.
+	const command = /** @type {string} */ (
+		commandResult(
+			{
+				command: "bun run test:unit",
+				details: ["121 tests passed", "Log saved to .agent/diagnostics/test-unit.log"],
+				duration: "158 ms",
+				exitCode: 0,
+				result: resultTypes.SUCCESS,
+				summary: "Unit tests passed",
+				title: "Unit test command",
+			},
+			options,
+		)
 	);
 
-	const diff = diffBlock(
-		{
-			lines: [
-				{
-					text: "render()",
-					type: "header",
-				},
-				{
-					newLineNumber: 102,
-					text: "return nextStep;",
-					type: "added",
-				},
-				{
-					oldLineNumber: 101,
-					text: "return currentStep;",
-					type: "removed",
-				},
-				{
-					newLineNumber: 100,
-					oldLineNumber: 100,
-					text: "const currentStep = getStep();",
-					type: "context",
-				},
-			],
-			path: "src/render.js",
-			title: "Renderer change",
-		},
-		options,
+	// The gallery never uses the json profile, so this renderer returns text.
+	const report = /** @type {string} */ (
+		diagnosticReport(
+			{
+				checks: [
+					{
+						detail: "184 tests",
+						name: "unit",
+						result: resultTypes.SUCCESS,
+					},
+					{
+						detail: "2 failures",
+						name: "type-check",
+						result: resultTypes.FAILED,
+					},
+				],
+				findings: [
+					{
+						message: "Coverage below target",
+						result: resultTypes.WARNING,
+					},
+				],
+				nextActions: ["Review failing checks", "Re-run diagnostics"],
+				skippedChecks: [
+					{
+						name: "e2e",
+						reason: "Browser unavailable",
+					},
+				],
+				title: "Project diagnostics",
+			},
+			options,
+		)
 	);
 
-	const helpOutput = help(
-		{
-			title: "project-tool",
-			tagline: "Inspect project files and checks.",
-			usage: "project-tool check <path> [options]",
-			sections: [
-				{
-					heading: "commands",
-					rows: [
-						{
-							term: "check <path>",
-							description: "Inspect a project path.",
-							annotation: "read-only",
-						},
-						{ term: "list", description: "List available project checks." },
-					],
-				},
-			],
-			examples: ["project-tool check src/"],
-			hint: "Run project-tool --help for more commands.",
-		},
-		options,
+	// The gallery never uses the json profile, so this renderer returns text.
+	const diff = /** @type {string} */ (
+		diffBlock(
+			{
+				lines: [
+					{
+						text: "render()",
+						type: "header",
+					},
+					{
+						newLineNumber: 102,
+						text: "return nextStep;",
+						type: "added",
+					},
+					{
+						oldLineNumber: 101,
+						text: "return currentStep;",
+						type: "removed",
+					},
+					{
+						newLineNumber: 100,
+						oldLineNumber: 100,
+						text: "const currentStep = getStep();",
+						type: "context",
+					},
+				],
+				path: "src/render.js",
+				title: "Renderer change",
+			},
+			options,
+		)
+	);
+
+	// The gallery never uses the json profile, so this renderer returns text.
+	const helpOutput = /** @type {string} */ (
+		help(
+			{
+				title: "project-tool",
+				tagline: "Inspect project files and checks.",
+				usage: "project-tool check <path> [options]",
+				sections: [
+					{
+						heading: "commands",
+						rows: [
+							{
+								term: "check <path>",
+								description: "Inspect a project path.",
+								annotation: "read-only",
+							},
+							{ term: "list", description: "List available project checks." },
+						],
+					},
+				],
+				examples: ["project-tool check src/"],
+				hint: "Run project-tool --help for more commands.",
+			},
+			options,
+		)
 	);
 
 	const reporter = createReporter(options);
@@ -573,54 +618,65 @@ function renderPatterns(options, fixture) {
 
 	const reporterOutput = reporter.render();
 
-	const nextStep = nextStepBlock(
-		{
-			alternatives: ["Review the focused gallery fixture"],
-			commands: ["git status --short", "bun run test:unit"],
-			next: "Commit the completed pattern chunk",
-			reason: "Implementation and verification are complete.",
-		},
-		options,
+	// The gallery never uses the json profile, so this renderer returns text.
+	const nextStep = /** @type {string} */ (
+		nextStepBlock(
+			{
+				alternatives: ["Review the focused gallery fixture"],
+				commands: ["git status --short", "bun run test:unit"],
+				next: "Commit the completed pattern chunk",
+				reason: "Implementation and verification are complete.",
+			},
+			options,
+		)
 	);
 
-	const summary = taskSummary(
-		{
-			completed: ["Added command result renderer", "Added task summary renderer"],
-			remaining: ["Review gallery output"],
-			result: resultTypes.PARTIAL,
-			summary: "Implementation complete",
-			task: "Add command and task patterns",
-			title: "Pattern implementation",
-		},
-		options,
+	// The gallery never uses the json profile, so this renderer returns text.
+	const summary = /** @type {string} */ (
+		taskSummary(
+			{
+				completed: ["Added command result renderer", "Added task summary renderer"],
+				remaining: ["Review gallery output"],
+				result: resultTypes.PARTIAL,
+				summary: "Implementation complete",
+				task: "Add command and task patterns",
+				title: "Pattern implementation",
+			},
+			options,
+		)
 	);
 
-	const transcript = agentTranscript(
-		{
-			entries: [
-				{
-					content: "Run the focused unit tests.",
-					role: "user",
-				},
-				{
-					content: "Running project diagnostics.",
-					role: "agent",
-				},
-				{
-					content: ["128 tests passed", "0 tests failed"],
-					name: "project-diagnostics",
-					role: "tool",
-				},
-				{
-					content: "Tests pass. Nothing remains.",
-					role: "agent",
-				},
-			],
-			title: "Focused verification",
-		},
-		options,
+	// The gallery never uses the json profile, so this renderer returns text.
+	const transcript = /** @type {string} */ (
+		agentTranscript(
+			{
+				entries: [
+					{
+						content: "Run the focused unit tests.",
+						role: "user",
+					},
+					{
+						content: "Running project diagnostics.",
+						role: "agent",
+					},
+					{
+						content: ["128 tests passed", "0 tests failed"],
+						name: "project-diagnostics",
+						role: "tool",
+					},
+					{
+						content: "Tests pass. Nothing remains.",
+						role: "agent",
+					},
+				],
+				title: "Focused verification",
+			},
+			options,
+		)
 	);
 
+	// The label and rendered output of each focused example, keyed by fixture name.
+	/** @type {Record<string, string[]>} */
 	const fixtures = {
 		"agent-transcript": ["Agent transcript", transcript],
 		"audit-finding": ["Audit finding", audit],
@@ -634,15 +690,18 @@ function renderPatterns(options, fixture) {
 		"next-step-block": ["Next-step block", nextStep],
 		"quote-block": [
 			"Quote block",
-			quoteBlock(
-				{
-					lines: [
-						"A command can return a long explanation that wraps while the marker stays beside each continuation line.",
-						"A second line keeps the same marker.",
-					],
-					title: "Command output",
-				},
-				options,
+			// The gallery never uses the json profile, so this renderer returns text.
+			/** @type {string} */ (
+				quoteBlock(
+					{
+						lines: [
+							"A command can return a long explanation that wraps while the marker stays beside each continuation line.",
+							"A second line keeps the same marker.",
+						],
+						title: "Command output",
+					},
+					options,
+				)
 			),
 		],
 		reporter: ["Reporter", reporterOutput],
@@ -705,7 +764,7 @@ function renderPatterns(options, fixture) {
  *
  * @param  {string[]}  fixture
  *     Fixture label and output.
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Framed fixture output.
@@ -717,7 +776,7 @@ function renderPatternFixture(fixture, options) {
 /**
  * Render the focused sparkline fixture.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Framed sparkline fixture output.
@@ -729,7 +788,7 @@ function renderSparklineFixture(options) {
 /**
  * Render the focused spinner fixture.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Framed spinner fixture output.
@@ -743,7 +802,7 @@ function renderSpinnerFixture(options) {
  *
  * @param  {string}  fixture
  *     Requested fixture name.
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Framed fixture output.
@@ -765,7 +824,7 @@ function renderFocusedFixture(fixture, options) {
  *
  * @param  {string}  output
  *     Rendered example output.
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Framed gallery example.
@@ -782,7 +841,7 @@ function frameExample(output, options) {
 /**
  * Render primitive examples.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Primitive gallery output.
@@ -973,7 +1032,7 @@ function renderPrimitives(options) {
 /**
  * Render representative flat, wrapped, nested, narrow, and plain bullet lists.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Bullet list examples.
@@ -1013,7 +1072,7 @@ function renderBulletListExamples(options) {
 /**
  * Render wide or narrow table diagnostics.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Table example.
@@ -1051,9 +1110,9 @@ function renderTableExample(options) {
 /**
  * Render a table with a long-detail column capped by maxWidth.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
- * @param  {string}  overflow
+ * @param  {"wrap" | "truncate"}  overflow
  *     Overflow mode ('truncate' or 'wrap') for the capped column.
  * @returns  {string}
  *     Table example.
@@ -1085,7 +1144,7 @@ function renderOverflowTableExample(options, overflow) {
 /**
  * Render a chart that exposes positive, warning, and negative colours.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Bar chart example.
@@ -1118,12 +1177,14 @@ function renderBarChartExample(options) {
 /**
  * Render representative sparkline sequences.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Sparkline examples.
  */
 function renderSparklineExample(options) {
+	// The labelled sparkline sequences the gallery shows.
+	/** @type {import("../primitives/sparkline.js").SparklineOptions[]} */
 	const examples = [
 		{
 			label: "Rising",
@@ -1169,7 +1230,7 @@ function renderSparklineExample(options) {
  *
  * The gallery shows fixed snapshots rather than a live animation, so no timer is started.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Spinner state examples.
@@ -1187,7 +1248,7 @@ function renderSpinnerExample(options) {
 /**
  * Render common progress values and tones.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string[]}
  *     Progress examples.
@@ -1206,7 +1267,7 @@ function renderProgressExamples(options) {
 /**
  * Render one panel for each tone, then a panel holding coloured output.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string[]}
  *     Panel examples.
@@ -1257,7 +1318,7 @@ function renderPanelExamples(options) {
 /**
  * Render all chip tone examples.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string}
  *     Chip examples.
@@ -1269,7 +1330,7 @@ function renderChipExamples(options) {
 /**
  * Render all status examples.
  *
- * @param  {object}  options
+ * @param  {GalleryOptions}  options
  *     Rendering options.
  * @returns  {string[]}
  *     Status examples.
