@@ -254,7 +254,7 @@ function stopSpinnerState(state) {
  *
  * @param  {SpinnerState}  state
  *     Spinner state to finish.
- * @param  {string}  resultType
+ * @param  {import("../theme/results.js").ResultType}  resultType
  *     Result type to display, from `resultTypes`.
  * @param  {string|undefined}  finalText
  *     Optional replacement text for the result line.

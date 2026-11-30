@@ -1,5 +1,5 @@
 // Result states shared by primitive and pattern renderers.
-export const resultTypes = {
+export const resultTypes = /** @type {const} */ ({
 	FAILED: "failed",
 	INFO: "info",
 	PARTIAL: "partial",
@@ -8,7 +8,10 @@ export const resultTypes = {
 	UNCHANGED: "unchanged",
 	UNKNOWN: "unknown",
 	WARNING: "warning",
-};
+});
+
+// The result names accepted by public renderers and reporters.
+/** @typedef {(typeof resultTypes)[keyof typeof resultTypes]} ResultType */
 
 // Highest-priority result first for grouped summaries.
 export const severityOrder = [
@@ -119,7 +122,7 @@ export function getResultToken(resultType) {
  *
  * @param  {string[]}  resultList
  *     Result types to compare.
- * @returns  {string}
+ * @returns  {ResultType}
  *     Highest-priority result, or unknown when no known result is present.
  */
 export function getHighestSeverityResult(resultList) {

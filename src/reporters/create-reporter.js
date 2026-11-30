@@ -44,7 +44,7 @@ const reporterDefaults = {
  * @typedef {object} ReporterGroupItem
  * @property {string} [detail] Supporting text shown when the group is verbose.
  * @property {string} [label] The row label. Without one, the row shows the result's own label, such as "Success".
- * @property {string} [result] The row's result, such as "success" or "failed", which sets its symbol and colour. An unrecognised result shows as unknown.
+ * @property {import("../theme/results.js").ResultType} [result] The row's result, such as "success" or "failed", which sets its symbol and colour. An unrecognised result shows as unknown.
  */
 
 /**
@@ -53,14 +53,14 @@ const reporterDefaults = {
  * @typedef {object} NormalisedReporterGroupItem
  * @property {string} detail Supporting text, or an empty string.
  * @property {string} label The row label or the result's own label.
- * @property {string} result The recognised result, or "unknown".
+ * @property {import("../theme/results.js").ResultType} result The recognised result, or "unknown".
  */
 
 /**
  * Settings for a reporter group's summary line and detail rows.
  *
  * @typedef {object} ReporterGroupSummary
- * @property {string} [result] The group's result. Without one, the group takes the worst result among its rows.
+ * @property {import("../theme/results.js").ResultType} [result] The group's result. Without one, the group takes the worst result among its rows.
  * @property {string} [summary] The summary text. Without one, the group counts its rows, such as "2 failed, 1 success".
  * @property {boolean} [verbose] Whether this group shows its detail rows. Without one, the group follows the reporter's verbose setting.
  */
@@ -80,7 +80,7 @@ const reporterDefaults = {
  * @property {string[]} lines The rendered entries so far, one per method call. A verbose group's entry spans several lines.
  * @property {() => string} render Joins the collected lines with newlines.
  * @property {(label: string, detail?: string, options?: ReporterStatusOptions) => string} section Adds a section heading.
- * @property {(resultType: string, label: string, detail?: string, options?: ReporterStatusOptions) => string} status Adds a result status line.
+ * @property {(resultType: import("../theme/results.js").ResultType, label: string, detail?: string, options?: ReporterStatusOptions) => string} status Adds a result status line.
  */
 
 /**
@@ -210,7 +210,7 @@ export function renderSection(label, detail = "", options = {}) {
 /**
  * Render one reporter status row.
  *
- * @param  {string}  resultType
+ * @param  {import("../theme/results.js").ResultType}  resultType
  *     Result type.
  * @param  {string}  label
  *     Row label.

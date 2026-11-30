@@ -22,7 +22,7 @@ import { renderTextRole, textRoles } from "../theme/roles.js";
 /**
  * Render a result status line.
  *
- * @param  {string}  resultType
+ * @param  {import("../theme/results.js").ResultType}  resultType
  *     Result type to render.
  * @param  {string}  detail
  *     Optional detail text.

@@ -82,7 +82,8 @@ function normaliseRows(rows) {
  *     The number of terminal columns the label takes up.
  */
 function displayedLabelWidth(entry, options) {
-	if (typeof entry.result !== "string" || entry.result === "") {
+	// A JavaScript caller can still pass an empty string, which means no result.
+	if (typeof entry.result !== "string" || entry.result.length === 0) {
 		return visibleWidth(expandTabs(entry.label));
 	}
 

@@ -25,7 +25,7 @@ const minimumWrapWidth = 10;
  * @property {import("../shared-options.js").ProfileOption} [profile]
  *     The output profile; json and plain turn off the dimmed label colour used
  *     when neither labelColour nor result is set.
- * @property {string} [result]
+ * @property {import("../theme/results.js").ResultType} [result]
  *     A result state whose symbol and colour appear with the row.
  * @property {string} [separator]
  *     Text between the label and value.
@@ -107,7 +107,8 @@ export function row(label, value = "", options = {}) {
  *     Result token when a row result is provided.
  */
 function resolveResultToken(options) {
-	if (typeof options.result !== "string" || options.result === "") {
+	// A JavaScript caller can still pass an empty string, which means no result.
+	if (typeof options.result !== "string" || options.result.length === 0) {
 		return null;
 	}
 
@@ -197,7 +198,8 @@ function getLabelColour(options) {
 		return options.labelColour;
 	}
 
-	if (typeof options.result === "string" && options.result !== "") {
+	// A JavaScript caller can still pass an empty string, which means no result.
+	if (typeof options.result === "string" && options.result.length > 0) {
 		return getResultToken(options.result).tone;
 	}
 
@@ -217,7 +219,8 @@ function getValueColour(options) {
 		return options.valueColour;
 	}
 
-	if (typeof options.result === "string" && options.result !== "") {
+	// A JavaScript caller can still pass an empty string, which means no result.
+	if (typeof options.result === "string" && options.result.length > 0) {
 		return getResultToken(options.result).tone;
 	}
 

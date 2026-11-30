@@ -27,7 +27,7 @@ const defaultTitle = "Audit finding";
  *     The recommended action.
  * @property {string[]} [references]
  *     Supporting standards or documentation.
- * @property {string} [result]
+ * @property {import("../theme/results.js").ResultType} [result]
  *     The result state shown beside the finding.
  * @property {string} [title]
  *     The title shown above the finding.

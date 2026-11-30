@@ -14,7 +14,7 @@ const defaultTitle = "Diagnostic report";
  *     Additional information shown after the name.
  * @property {string} name
  *     The check name. A check without a name is left out.
- * @property {string} [result]
+ * @property {import("../theme/results.js").ResultType} [result]
  *     The result state shown beside the check.
  */
 
@@ -24,7 +24,7 @@ const defaultTitle = "Diagnostic report";
  * @typedef {object} DiagnosticFinding
  * @property {string} message
  *     The finding text. A finding without a message is left out.
- * @property {string} [result]
+ * @property {import("../theme/results.js").ResultType} [result]
  *     The result state shown beside the finding.
  */
 

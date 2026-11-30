@@ -25,7 +25,7 @@ const defaultTitle = "Command result";
  *     The human-readable command duration.
  * @property {number} [exitCode]
  *     The command exit code.
- * @property {string} [result]
+ * @property {import("../theme/results.js").ResultType} [result]
  *     The result state shown beside the summary.
  * @property {string} [summary]
  *     A short outcome summary.

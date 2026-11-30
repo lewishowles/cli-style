@@ -36,6 +36,26 @@ import {
 	taskSummary,
 } from "@lewishowles/cli-style";
 import type { ProfileOption, ResultToneOption, ThemeOption } from "../../types/shared-options.js";
+import type { ResultType } from "../../types/theme/results.js";
+
+// Every public result name is accepted.
+const resultNames: ResultType[] = [
+	"failed",
+	"info",
+	"partial",
+	"skipped",
+	"success",
+	"unchanged",
+	"unknown",
+	"warning",
+];
+
+void resultNames;
+
+// @ts-expect-error A result must use one of the known names.
+const unsupportedResult: ResultType = "succes";
+
+void unsupportedResult;
 
 // Every shared result tone name is accepted.
 const resultTones: ResultToneOption[] = ["danger", "info", "muted", "success", "warning"];
@@ -145,6 +165,15 @@ ui.print(
 
 reporter.group("Checks", [{ result: "success" }], { verbose: true });
 
+// @ts-expect-error A reporter status needs a known result name.
+directReporter.status("succes", "Types");
+
+// @ts-expect-error A reporter group row needs a known result name.
+directReporter.group("Checks", [{ result: "succes" }]);
+
+// @ts-expect-error A reporter group summary needs a known result name.
+directReporter.group("Checks", [], { result: "succes" });
+
 // A bound reporter rejects a misspelt method option.
 // @ts-expect-error The status option is named unicode.
 reporter.status("success", "Types", "Ready", { uncode: false });
@@ -189,6 +218,9 @@ chip("Ready", "success", { colour: true, theme: "dark" });
 span("Ready", "info", { colour: true, weight: "bold" });
 span("Ready", "info", { colour: true, theme: "light" });
 status("success", "Ready", { colour: true, label: "Done", theme: "dark", unicode: false });
+
+// @ts-expect-error A status line needs a known result name.
+status("succes", "Ready");
 hint("Check the result", { icon: "?", wrapWidth: 40 });
 emptyState("No results", "Try again", { profile: "plain", unicode: false });
 errorBlock("Failed", ["Try again"], { accent: "warning", width: 40 });
@@ -199,6 +231,9 @@ labelledLine("Note", "Check the result", {
 	wrapWidth: 40,
 });
 row("State", "Ready", { profile: "human", result: "success", unicode: false, wrapWidth: 40 });
+
+// @ts-expect-error A row needs a known result name.
+row("State", "Ready", { result: "succes" });
 panel({ lines: ["Ready"], title: "Status", tone: "info", accent: "warning", width: 40 });
 table({
 	columns: [{ key: "state", label: "State", maxWidth: 12, overflow: "wrap" }],
@@ -231,6 +266,21 @@ diagnosticReport(
 		width: 80,
 	},
 );
+
+// @ts-expect-error An audit finding needs a known result name.
+auditFinding({ finding: "Missing label", result: "succes" });
+
+// @ts-expect-error A command result needs a known result name.
+commandResult({ command: "bun test", result: "succes" });
+
+// @ts-expect-error A diagnostic check needs a known result name.
+diagnosticReport({ checks: [{ name: "Types", result: "succes" }] });
+
+// @ts-expect-error A diagnostic finding needs a known result name.
+diagnosticReport({ findings: [{ message: "Missing label", result: "succes" }] });
+
+// @ts-expect-error A task summary needs a known result name.
+taskSummary({ task: "Review", result: "succes" });
 agentTranscript(
 	{ entries: [{ role: "tool", name: "Types", content: ["Passed"] }] },
 	{ colour: true },

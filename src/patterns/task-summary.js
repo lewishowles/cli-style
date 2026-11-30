@@ -21,7 +21,7 @@ const defaultTitle = "Task summary";
  *     Work that has been completed.
  * @property {string[]} [remaining]
  *     Work still to do.
- * @property {string} [result]
+ * @property {import("../theme/results.js").ResultType} [result]
  *     The result state shown beside the task.
  * @property {string} [summary]
  *     A short supporting summary.
