@@ -1,7 +1,14 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { choiceFormatter, helpOption } from "./help.js";
+import {
+	missingName,
+	suggestArgument,
+	unexpectedArgument,
+	unknownName,
+	unknownOption,
+} from "./error-codes.js";
+import { choiceFormatter, helpFlags, helpOption } from "./help.js";
 
 /**
  * The adapter the command was asked for, after its arguments are checked.
@@ -55,17 +62,51 @@ export const adapterPathHelp = {
  *
  * @param  {string[]}  args
  *     Arguments after the adapter-path command.
+ * @param  {boolean}  [jsonMode]
+ *     Whether the entry point selected JSON for this invocation.
  * @returns  {AdapterPathRequest}
  *     Adapter path request.
  */
-export function parseAdapterPathRequest(args = []) {
-	const request = {
-		adapter: args[0],
-	};
+export function parseAdapterPathRequest(args = [], jsonMode = false) {
+	// Reject an invalid or missing adapter even when JSON is requested to report the mistake.
+	let adapter;
 
-	validateRequest(request, args);
+	for (const [index, argument] of args.entries()) {
+		if (argument === "--json") {
+			continue;
+		}
 
-	return request;
+		if (argument === "--") {
+			throw unexpectedArgument("adapter-path", argument);
+		}
+
+		if (argument.startsWith("-")) {
+			throw unknownOption("adapter-path", argument, index, argument.includes("=") ? [] : helpFlags);
+		}
+
+		if (adapter !== undefined) {
+			throw unexpectedArgument("adapter-path", argument);
+		}
+
+		if (!Object.hasOwn(adapterPaths, argument)) {
+			const correction = suggestArgument(argument, index, adapterNames);
+
+			throw unknownName("adapter-path", "adapter", argument, correction, adapterNames, "an");
+		}
+
+		adapter = argument;
+	}
+
+	if (adapter === undefined) {
+		throw missingName("adapter-path", "adapter", adapterNames);
+	}
+
+	// adapter-path has no JSON result yet, so refuse --json once the other arguments are valid.
+	if (jsonMode) {
+		throw unknownOption("adapter-path", "--json");
+	}
+
+	return { adapter };
 }
 
 /**
@@ -85,27 +126,4 @@ export function renderAdapterPath(request) {
 	}
 
 	return join(dirname(process.execPath), "..", adapterPath.releasePath);
-}
-
-/**
- * Validate adapter-path request values.
- *
- * @param  {AdapterPathRequest}  request
- *     Parsed adapter path request.
- * @param  {string[]}  args
- *     Raw command arguments.
- * @returns  {void}
- */
-function validateRequest(request, args) {
-	if (request.adapter === undefined) {
-		throw new Error("Missing adapter");
-	}
-
-	if (!Object.hasOwn(adapterPaths, request.adapter)) {
-		throw new Error(`Unknown adapter: ${request.adapter}`);
-	}
-
-	if (args.length > 1) {
-		throw new Error(`Unexpected adapter-path argument: ${args[1]}`);
-	}
 }

@@ -18,12 +18,25 @@ describe("parseAdapterPathRequest", () => {
 		});
 	});
 
-	test("Rejects unsupported adapter requests", () => {
-		expect(() => parseAdapterPathRequest([])).toThrow("Missing adapter");
-		expect(() => parseAdapterPathRequest(["ruby"])).toThrow("Unknown adapter: ruby");
-		expect(() => parseAdapterPathRequest(["bash", "extra"])).toThrow(
-			"Unexpected adapter-path argument: extra",
-		);
+	test.each([
+		{ args: [], code: "MISSING_ADAPTER", message: "Choose bash, python or swift." },
+		{
+			args: ["ruby"],
+			code: "UNKNOWN_ADAPTER",
+			message: '"ruby" is not an adapter. Choose bash, python or swift.',
+		},
+		{
+			args: ["bash", "extra"],
+			code: "UNEXPECTED_ARGUMENT",
+			message: 'Remove "extra" from this command.',
+		},
+	])("Reports $code for an invalid adapter request", ({ args, code, message }) => {
+		try {
+			parseAdapterPathRequest(args);
+			throw new Error("Expected the adapter request to fail");
+		} catch (error) {
+			expect(error).toMatchObject({ code, message });
+		}
 	});
 });
 

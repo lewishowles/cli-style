@@ -1,20 +1,24 @@
 #!/usr/bin/env bun
 
 import { Buffer } from "node:buffer";
-import { closestName } from "../src/cli/closest-name.js";
-import { commandLoadError, unknownCommand, unknownOption } from "../src/cli/error-codes.js";
-import { commandNames, renderHelp } from "../src/cli/help.js";
+import {
+	commandFailed,
+	commandLoadError,
+	isCliError,
+	unexpectedArgument,
+	unknownCommand,
+	unknownOption,
+} from "../src/cli/error-codes.js";
+import {
+	appearanceFlags,
+	commandNames,
+	helpFlags,
+	renderHelp,
+	sharedOptionNames,
+} from "../src/cli/help.js";
+import { requestsJson } from "../src/cli/option-values.js";
 import { showError } from "../src/cli/show-error.js";
 import { createCliStyle } from "../src/create-cli-style.js";
-
-// Rendering options in root help order, which breaks ties between equally close suggestions.
-const documentedOptions = ["--json", "--plain", "--no-colour", "--no-unicode", "--light", "--dark"];
-
-// The American spelling is also accepted before the command.
-const sharedOptions = [...documentedOptions, "--no-color"];
-
-// Both the root and the commands accept these help flags.
-const helpOptions = ["-h", "--help"];
 
 /**
  * A command's help and its normal entry point.
@@ -22,7 +26,7 @@ const helpOptions = ["-h", "--help"];
  * @typedef {object} CliCommand
  * @property {import("../src/patterns/help.js").HelpContent} help
  *     The command's usage, options and examples.
- * @property {(args: string[], ui: import("../src/create-cli-style.js").CliStyle) => string|Promise<string>} run
+ * @property {(args: string[], ui: import("../src/create-cli-style.js").CliStyle, jsonMode: boolean) => string|Promise<string>} run
  *     The command to call when the user has asked it to do work.
  */
 
@@ -37,100 +41,72 @@ process.exitCode = await run(process.argv.slice(2));
  *     The exit code for the invocation.
  */
 async function run(args) {
-	// Arguments after "--" must not change the root output mode.
+	// Arguments after "--" cannot choose an output mode or ask for help.
 	const separator = args.indexOf("--");
 	const styleArgs = separator === -1 ? args : args.slice(0, separator);
+	const jsonMode = requestsJson(styleArgs);
+	const errorContext = { args, styleArgs, jsonMode, offset: 0 };
 
 	// Shared rendering options may appear before the command name.
 	let commandIndex = 0;
 
-	while (sharedOptions.includes(args[commandIndex])) {
+	while (appearanceFlags.has(args[commandIndex]) || args[commandIndex] === "--json") {
 		commandIndex += 1;
 	}
 
-	// After "--", a name beginning with "-" is treated as a command.
-	const isLiteral = args[commandIndex] === "--";
-
-	if (isLiteral) {
-		commandIndex += 1;
-	}
-
+	// The first remaining argument is a command name or a root help flag.
 	const command = args[commandIndex];
-	const ui = createCliStyle({ argv: styleArgs, env: process.env, stdout: process.stdout });
 
-	if (command === undefined || (!isLiteral && helpOptions.includes(command))) {
+	if (command === "--") {
+		return showError(unexpectedArgument("", command), errorContext);
+	}
+
+	// An explicit JSON request takes precedence over text appearance options.
+	const argv = jsonMode ? [...styleArgs, "--json"] : styleArgs;
+	const ui = createCliStyle({ argv, env: process.env, stdout: process.stdout });
+
+	if (command === undefined || helpFlags.includes(command)) {
 		console.log(renderHelp(ui));
 
 		return 0;
 	}
 
 	if (!commandNames.includes(command)) {
-		return showUnknownArgument(args, commandIndex, styleArgs, isLiteral);
+		const error = command.startsWith("-")
+			? unknownOption("", command, commandIndex, command.includes("=") ? [] : sharedOptionNames)
+			: unknownCommand(command, commandIndex, commandNames);
+
+		return showError(error, errorContext);
 	}
 
-	// Forward JSON mode to the command's own parser, which can accept or reject it.
+	// Command parsers report argument positions relative to the first word after the command name.
 	const commandArgs = args.slice(commandIndex + 1);
+	const commandContext = { ...errorContext, offset: commandIndex + 1 };
 
-	if (args.slice(0, commandIndex).includes("--json")) {
-		commandArgs.push("--json");
-	}
-
-	// Only arguments before the command's separator can open its help.
-	const commandSeparator = commandArgs.indexOf("--");
-
-	const commandOptions =
-		commandSeparator === -1 ? commandArgs : commandArgs.slice(0, commandSeparator);
-
-	// Load the selected command so its help and normal output share the same import error handling.
+	// Load the selected command so help and results share the same import error handling.
 	let selectedCommand;
 
 	try {
 		selectedCommand = await loadCommand(command);
 	} catch (error) {
-		return showError(commandLoadError(command), styleArgs, error);
+		return showError(commandLoadError(command), commandContext, error);
 	}
 
-	if (commandOptions.some((argument) => helpOptions.includes(argument))) {
-		console.log(renderHelp(ui, selectedCommand.help));
-
-		return 0;
-	}
-
-	// The existing command parsers and renderers report their own errors as plain text.
 	try {
-		console.log(await selectedCommand.run(commandArgs, ui));
+		if (styleArgs.slice(commandIndex + 1).some((argument) => helpFlags.includes(argument))) {
+			console.log(renderHelp(ui, selectedCommand.help));
+		} else {
+			console.log(await selectedCommand.run(commandArgs, ui, jsonMode));
+		}
 
 		return 0;
 	} catch (error) {
-		console.error(error.message);
+		if (isCliError(error)) {
+			return showError(error, commandContext);
+		}
 
-		return 1;
+		return showError(commandFailed(command), commandContext, error);
 	}
-}
-
-/**
- * Suggest a correction to the original invocation and show the root usage error.
- *
- * @param  {string[]}  args
- *     The original arguments, including any prefix options or literal arguments.
- * @param  {number}  argumentIndex
- *     The index of the rejected name.
- * @param  {string[]}  styleArgs
- *     The arguments that can affect the output format.
- * @param  {boolean}  isLiteral
- *     Whether the rejected name follows the end-of-options separator.
- * @returns  {number}
- *     The exit code for a root usage error.
- */
-function showUnknownArgument(args, argumentIndex, styleArgs, isLiteral) {
-	const name = args[argumentIndex];
-	const isOption = !isLiteral && name.startsWith("-");
-	const names = isOption ? [...documentedOptions, ...helpOptions] : commandNames;
-	const match = closestName(name, names);
-	const correction = match === undefined ? undefined : args.with(argumentIndex, match);
-	const error = isOption ? unknownOption(name, correction) : unknownCommand(name, correction);
-
-	return showError(error, styleArgs);
 }
 
 /**
@@ -149,7 +125,7 @@ async function loadCommand(command) {
 
 			return {
 				help: adapterPathHelp,
-				run: (args) => renderAdapterPath(parseAdapterPathRequest(args)),
+				run: (args, _ui, jsonMode) => renderAdapterPath(parseAdapterPathRequest(args, jsonMode)),
 			};
 		}
 		case "gallery": {
@@ -160,8 +136,11 @@ async function loadCommand(command) {
 
 			return {
 				help: galleryHelp,
-				run: (args, ui) =>
-					renderGallery(ui.options, selectInteractiveGalleryRequest(parseGalleryRequest(args))),
+				run: (args, ui, jsonMode) =>
+					renderGallery(
+						ui.options,
+						selectInteractiveGalleryRequest(parseGalleryRequest(args, jsonMode)),
+					),
 			};
 		}
 		case "list":
@@ -180,8 +159,8 @@ async function loadCommand(command) {
 
 			return {
 				help: renderCommandHelp,
-				async run(args, ui) {
-					const request = parseRenderRequest(args);
+				async run(args, ui, jsonMode) {
+					const request = parseRenderRequest(args, jsonMode);
 					const input = await readStdin();
 
 					return renderJsonInput(input, request, ui.options);

@@ -16,11 +16,6 @@ describe("parseGalleryRequest", () => {
 		});
 	});
 
-	test("Leaves help flags for the command entry point", () => {
-		expect(() => parseGalleryRequest(["--help"])).toThrow("Unknown gallery option: --help");
-		expect(() => parseGalleryRequest(["-h"])).toThrow("Unknown gallery option: -h");
-	});
-
 	test("Parses variants, sections, fixtures, and variants mode", () => {
 		expect(parseGalleryRequest(["no-colour", "--section", "patterns"])).toEqual({
 			fixture: undefined,
@@ -230,22 +225,91 @@ describe("parseGalleryRequest", () => {
 		});
 	});
 
-	test("Rejects unsupported arguments", () => {
-		expect(() => parseGalleryRequest(["missing"])).toThrow("Unknown gallery variant: missing");
-		expect(() => parseGalleryRequest(["current", "plain"])).toThrow(
-			"Unexpected gallery argument: plain",
-		);
-		expect(() => parseGalleryRequest(["--section"])).toThrow("Missing value for --section");
-		expect(() => parseGalleryRequest(["--fixture", "missing"])).toThrow(
-			"Unknown gallery fixture: missing",
-		);
-		expect(() => parseGalleryRequest(["--profile", "missing"])).toThrow("Unknown profile: missing");
-		expect(() => parseGalleryRequest(["--profile=json"])).toThrow(
-			"Gallery does not support json output",
-		);
-		expect(() => parseGalleryRequest(["--json"])).toThrow("Gallery does not support json output");
-		expect(() => parseGalleryRequest(["--width", "0"])).toThrow(
-			"Gallery width must be a positive integer",
-		);
+	test("Accepts an inline section and uses the last valid selection", () => {
+		expect(parseGalleryRequest(["--section=patterns"]).section).toBe("patterns");
+
+		expect(
+			parseGalleryRequest([
+				"--section",
+				"primitives",
+				"--section=patterns",
+				"--fixture=help",
+				"--fixture",
+				"reporter",
+			]),
+		).toMatchObject({ section: "patterns", fixture: "reporter" });
+	});
+
+	test.each([
+		{
+			args: ["--help"],
+			code: "UNKNOWN_OPTION",
+			message: '"--help" is not an option for cli-style gallery.',
+		},
+		{
+			args: ["-h"],
+			code: "UNKNOWN_OPTION",
+			message: '"-h" is not an option for cli-style gallery.',
+		},
+		{
+			args: ["missing"],
+			code: "UNKNOWN_GALLERY_VARIANT",
+			message:
+				'"missing" is not a gallery variant. Choose current, no-colour, no-unicode or plain.',
+		},
+		{
+			args: ["current", "plain"],
+			code: "UNEXPECTED_ARGUMENT",
+			message: 'Remove "plain" from this command.',
+		},
+		{
+			args: ["--section"],
+			code: "MISSING_OPTION_VALUE",
+			message: "--section needs a value. Choose primitives or patterns.",
+		},
+		{
+			args: ["--section", "pattens", "--section", "patterns"],
+			code: "UNKNOWN_GALLERY_SECTION",
+			message: '"pattens" is not a gallery section. Choose primitives or patterns.',
+		},
+		{
+			args: ["--fixture", "hlep", "--fixture=help"],
+			code: "UNKNOWN_GALLERY_FIXTURE",
+			message: '"hlep" is not a gallery fixture.',
+		},
+		{
+			args: ["--fixture", "missing"],
+			code: "UNKNOWN_GALLERY_FIXTURE",
+			message: '"missing" is not a gallery fixture.',
+		},
+		{
+			args: ["--profile", "missing"],
+			code: "INVALID_OPTION_VALUE",
+			message: '"missing" is not a valid --profile. Choose human, agent, diagnostic, ci or plain.',
+		},
+		{
+			args: ["--profile=json"],
+			jsonMode: true,
+			code: "JSON_OUTPUT_UNSUPPORTED",
+			message: "The gallery command produces styled text. Use --json for help and errors only.",
+		},
+		{
+			args: ["--json"],
+			jsonMode: true,
+			code: "JSON_OUTPUT_UNSUPPORTED",
+			message: "The gallery command produces styled text. Use --json for help and errors only.",
+		},
+		{
+			args: ["--width", "0"],
+			code: "INVALID_OPTION_VALUE",
+			message: '"0" is not a valid --width. Use a whole number above 0.',
+		},
+	])("Reports $code for gallery arguments $args", ({ args, code, jsonMode, message }) => {
+		try {
+			parseGalleryRequest(args, jsonMode);
+			throw new Error("Expected the gallery request to fail");
+		} catch (error) {
+			expect(error).toMatchObject({ code, message });
+		}
 	});
 });

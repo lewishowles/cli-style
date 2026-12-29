@@ -1,8 +1,21 @@
 import { spawnSync } from "node:child_process";
 
 import { galleryFixtures, gallerySections, galleryVariants } from "../gallery/render-gallery.js";
-import { isProfile, profiles } from "../profiles/profiles.js";
-import { choiceFormatter, textOutputHelpOptions } from "./help.js";
+import {
+	jsonOutputUnsupported,
+	suggestArgument,
+	unexpectedArgument,
+	unknownGalleryFixture,
+	unknownName,
+	unknownOption,
+} from "./error-codes.js";
+import {
+	appearanceFlags,
+	choiceFormatter,
+	sharedOptionNames,
+	textOutputHelpOptions,
+} from "./help.js";
+import { readOptionValue, readWidth, validateProfile } from "./option-values.js";
 
 // Gallery help lists the same variants, sections and fixtures the parser accepts.
 export const galleryHelp = {
@@ -53,27 +66,27 @@ export const galleryHelp = {
  * @property {string} variant The capability variant to show; the parser always sets it.
  */
 
-// Global rendering flags accepted after `gallery` for focused review commands.
-const globalRenderingFlags = new Set([
-	"--dark",
-	"--light",
-	"--no-color",
-	"--no-colour",
-	"--no-unicode",
-	"--plain",
-]);
+// These options accept a separate value or an inline value after an equals sign.
+const valueOptions = ["--section", "--fixture", "--profile", "--width"];
+
+// The legacy --matrix alias is accepted but does not appear in corrections.
+const optionNames = ["--interactive", "--variants", ...valueOptions, ...sharedOptionNames];
 
 /**
  * Parse gallery command arguments.
  *
  * @param  {string[]}  args
  *     Arguments after the gallery command.
+ * @param  {boolean}  [jsonMode]
+ *     Whether the entry point selected JSON for this invocation.
  * @returns  {GalleryCommandRequest}
  *     Gallery rendering request.
  */
-export function parseGalleryRequest(args = []) {
+export function parseGalleryRequest(args = [], jsonMode = false) {
+	// The gallery accepts at most one positional variant.
 	let hasVariant = false;
 
+	// A gallery with no selection previews the current terminal.
 	/** @type {GalleryCommandRequest} */
 	const request = {
 		fixture: undefined,
@@ -85,43 +98,83 @@ export function parseGalleryRequest(args = []) {
 	};
 
 	for (let index = 0; index < args.length; index += 1) {
+		// Compare only the option name, so --name=value matches too. Errors still quote the whole argument.
 		const argument = args[index];
+		const option = argument.split("=", 1)[0];
 
 		if (argument === "--variants" || argument === "--matrix") {
 			request.variants = true;
 		} else if (argument === "--interactive") {
 			request.interactive = true;
-		} else if (argument === "--section") {
-			request.section = readOptionValue(args, index, argument);
-			index += 1;
-		} else if (argument === "--fixture") {
-			request.fixture = readOptionValue(args, index, argument);
-			index += 1;
-		} else if (argument === "--profile") {
-			validateGalleryProfile(readOptionValue(args, index, argument));
-			index += 1;
-		} else if (argument.startsWith("--profile=")) {
-			validateGalleryProfile(readInlineOptionValue(argument, "--profile"));
-		} else if (argument === "--width") {
-			request.width = readWidthValue(readOptionValue(args, index, argument));
-			index += 1;
-		} else if (argument.startsWith("--width=")) {
-			request.width = readWidthValue(readInlineOptionValue(argument, "--width"));
-		} else if (argument === "--json") {
-			throw new Error("Gallery does not support json output");
-		} else if (globalRenderingFlags.has(argument)) {
-			// Accepted here because createCliStyle() has already resolved these flags.
+		} else if (option === "--section") {
+			const section = readOptionValue(
+				"gallery",
+				args,
+				index,
+				option,
+				`Choose ${choiceFormatter.format(gallerySections)}.`,
+			);
+
+			if (!gallerySections.includes(section.value)) {
+				const correction = suggestArgument(
+					section.value,
+					section.index,
+					gallerySections,
+					section.prefix,
+				);
+
+				throw unknownName("gallery", "gallery section", section.value, correction, gallerySections);
+			}
+
+			request.section = section.value;
+			index = section.index;
+		} else if (option === "--fixture") {
+			const fixture = readOptionValue("gallery", args, index, option);
+
+			if (!galleryFixtures.includes(fixture.value)) {
+				const correction = suggestArgument(
+					fixture.value,
+					fixture.index,
+					galleryFixtures,
+					fixture.prefix,
+				);
+
+				throw unknownGalleryFixture(fixture.value, correction);
+			}
+
+			request.fixture = fixture.value;
+			index = fixture.index;
+		} else if (option === "--profile") {
+			index = validateProfile("gallery", args, index);
+		} else if (option === "--width") {
+			const widthOption = readWidth("gallery", args, index);
+
+			request.width = widthOption.width;
+			index = widthOption.index;
+		} else if (appearanceFlags.has(argument) || argument === "--json") {
+			// The entry point resolves appearance and output mode before loading the command.
+		} else if (argument === "--" || (!argument.startsWith("-") && hasVariant)) {
+			throw unexpectedArgument("gallery", argument);
 		} else if (argument.startsWith("-")) {
-			throw new Error(`Unknown gallery option: ${argument}`);
-		} else if (hasVariant) {
-			throw new Error(`Unexpected gallery argument: ${argument}`);
+			throw unknownOption(
+				"gallery",
+				argument,
+				index,
+				option === argument ? optionNames : valueOptions,
+			);
+		} else if (!galleryVariants.includes(argument)) {
+			const correction = suggestArgument(argument, index, galleryVariants);
+
+			throw unknownName("gallery", "gallery variant", argument, correction, galleryVariants);
 		} else {
 			request.variant = argument;
 			hasVariant = true;
 		}
 	}
 
-	validateRequest(request);
+	if (jsonMode) {
+		throw jsonOutputUnsupported("gallery");
+	}
 
 	return request;
 }
@@ -170,104 +223,6 @@ export function selectInteractiveGalleryRequest(request) {
 		interactive: false,
 		section: type === "section" ? name : undefined,
 	};
-}
-
-/**
- * Read a required inline option value.
- *
- * @param  {string}  argument
- *     Full `--option=value` argument.
- * @param  {string}  option
- *     Option name.
- * @returns  {string}
- *     Option value.
- */
-function readInlineOptionValue(argument, option) {
-	const value = argument.slice(`${option}=`.length);
-
-	if (value === "") {
-		throw new Error(`Missing value for ${option}`);
-	}
-
-	return value;
-}
-
-/**
- * Read a required option value.
- *
- * @param  {string[]}  args
- *     Command arguments.
- * @param  {number}  index
- *     Option index.
- * @param  {string}  option
- *     Option name.
- * @returns  {string}
- *     Option value.
- */
-function readOptionValue(args, index, option) {
-	const value = args[index + 1];
-
-	if (value === undefined || value.startsWith("-")) {
-		throw new Error(`Missing value for ${option}`);
-	}
-
-	return value;
-}
-
-/**
- * Validate a gallery text profile.
- *
- * @param  {string}  profile
- *     Requested output profile.
- * @returns  {void}
- */
-function validateGalleryProfile(profile) {
-	if (!isProfile(profile)) {
-		throw new Error(`Unknown profile: ${profile}`);
-	}
-
-	if (profile === profiles.JSON) {
-		throw new Error("Gallery does not support json output");
-	}
-}
-
-/**
- * Parse a gallery width option.
- *
- * @param  {string}  value
- *     Width argument value.
- * @returns  {number}
- *     Positive integer width.
- */
-function readWidthValue(value) {
-	const width = Number(value);
-
-	if (!Number.isInteger(width) || width <= 0) {
-		throw new Error("Gallery width must be a positive integer");
-	}
-
-	return width;
-}
-
-/**
- * Validate gallery request values.
- *
- * @param  {GalleryCommandRequest}  request
- *     Parsed gallery request.
- * @returns  {void}
- */
-function validateRequest(request) {
-	if (!galleryVariants.includes(request.variant)) {
-		throw new Error(`Unknown gallery variant: ${request.variant}`);
-	}
-
-	if (request.section !== undefined && !gallerySections.includes(request.section)) {
-		throw new Error(`Unknown gallery section: ${request.section}`);
-	}
-
-	if (request.fixture !== undefined && !galleryFixtures.includes(request.fixture)) {
-		throw new Error(`Unknown gallery fixture: ${request.fixture}`);
-	}
 }
 
 /**

@@ -19,24 +19,43 @@ describe("parseRenderRequest", () => {
 		expect(parseRenderRequest(["divider", "--no-colour", "--no-unicode"]).renderer).toBe("divider");
 	});
 
-	test("Rejects unsupported render requests", () => {
-		expect(() => parseRenderRequest([])).toThrow("Missing renderer");
-		expect(() => parseRenderRequest(["missing"])).toThrow("Unknown renderer: missing");
-		expect(() => parseRenderRequest(["status", "extra"])).toThrow(
-			"Unexpected render argument: extra",
-		);
-		expect(() => parseRenderRequest(["status", "--profile", "missing"])).toThrow(
-			"Unknown profile: missing",
-		);
-		expect(() => parseRenderRequest(["status", "--profile=json"])).toThrow(
-			"Render does not support json output",
-		);
-		expect(() => parseRenderRequest(["status", "--json"])).toThrow(
-			"Render does not support json output",
-		);
-		expect(() => parseRenderRequest(["status", "--width", "0"])).toThrow(
-			"Render width must be a positive integer",
-		);
+	test.each([
+		{ args: [], code: "MISSING_RENDERER", message: "Choose a renderer name." },
+		{ args: ["missing"], code: "UNKNOWN_RENDERER", message: '"missing" is not a renderer.' },
+		{
+			args: ["status", "extra"],
+			code: "UNEXPECTED_ARGUMENT",
+			message: 'Remove "extra" from this command.',
+		},
+		{
+			args: ["status", "--profile", "missing"],
+			code: "INVALID_OPTION_VALUE",
+			message: '"missing" is not a valid --profile. Choose human, agent, diagnostic, ci or plain.',
+		},
+		{
+			args: ["status", "--profile=json"],
+			jsonMode: true,
+			code: "JSON_OUTPUT_UNSUPPORTED",
+			message: "The render command produces styled text. Use --json for help and errors only.",
+		},
+		{
+			args: ["status", "--json"],
+			jsonMode: true,
+			code: "JSON_OUTPUT_UNSUPPORTED",
+			message: "The render command produces styled text. Use --json for help and errors only.",
+		},
+		{
+			args: ["status", "--width", "0"],
+			code: "INVALID_OPTION_VALUE",
+			message: '"0" is not a valid --width. Use a whole number above 0.',
+		},
+	])("Reports $code for render arguments $args", ({ args, code, jsonMode, message }) => {
+		try {
+			parseRenderRequest(args, jsonMode);
+			throw new Error("Expected the render request to fail");
+		} catch (error) {
+			expect(error).toMatchObject({ code, message });
+		}
 	});
 });
 
@@ -347,18 +366,24 @@ describe("renderJsonInput", () => {
 		);
 	});
 
-	test("Rejects invalid input and json profile", () => {
-		expect(() => renderJsonInput("{", parseRenderRequest(["status"]))).toThrow(
-			"Render input must be valid JSON",
-		);
-		expect(() => renderJsonInput("[]", parseRenderRequest(["status"]))).toThrow(
-			"Render input must be a JSON object",
-		);
-		expect(() =>
-			renderJsonInput("{}", parseRenderRequest(["status"]), {
-				profile: profiles.JSON,
-			}),
-		).toThrow("Render does not support json output");
+	test.each([
+		{
+			input: "{",
+			code: "RENDER_INPUT_INVALID",
+			message: "Render input must be valid JSON",
+		},
+		{
+			input: "[]",
+			code: "RENDER_INPUT_INVALID",
+			message: "Render input must be a JSON object",
+		},
+	])("Reports $code when render cannot produce text", ({ input, code, message }) => {
+		try {
+			renderJsonInput(input, parseRenderRequest(["status"]));
+			throw new Error("Expected rendering to fail");
+		} catch (error) {
+			expect(error).toMatchObject({ code, message });
+		}
 	});
 
 	test("Exposes stable renderer names", () => {

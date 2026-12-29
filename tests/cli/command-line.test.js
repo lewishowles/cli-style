@@ -22,8 +22,12 @@ const appearanceRows = [
 	{ term: "-h, --help" },
 ];
 
-// Render and gallery both document width before the appearance settings.
-const widthAndAppearanceRows = [{ term: "--width <columns>" }, ...appearanceRows];
+// Render and gallery document width and the scope of JSON mode before appearance settings.
+const widthAndAppearanceRows = [
+	{ term: "--width <columns>" },
+	{ term: "--json", description: "Print help and errors as JSON." },
+	...appearanceRows,
+];
 
 // List and describe both document JSON output and help.
 const catalogueOptionRows = [{ term: "--json" }, { term: "-h, --help" }];
@@ -109,7 +113,7 @@ const commandHelpCases = [
 ];
 
 describe("Root command help", () => {
-	test.each([{ args: [] }, { args: ["--help"] }, { args: ["-h"] }, { args: ["--plain", "--"] }])(
+	test.each([{ args: [] }, { args: ["--help"] }, { args: ["-h"] }])(
 		"Shows root help for $args",
 		({ args }) => {
 			const result = runCli(args);
@@ -225,8 +229,8 @@ describe("Command help", () => {
 
 	test("Leaves help after the end-of-options separator to the command", () => {
 		expect(runCli(["gallery", "--", "--help"])).toEqual({
-			exitCode: 1,
-			stderr: "Unknown gallery option: --\n",
+			exitCode: 64,
+			stderr: expect.stringContaining('Remove "--" from this command.'),
 			stdout: "",
 		});
 	});
@@ -297,7 +301,7 @@ describe("Root usage errors", () => {
 		});
 		expect(result.stderr).toContain('"--no-clour" is not a cli-style option.');
 		expect(result.stderr).toEndWith(
-			"\n\ni Hint: Run cli-style --no-colour list, or cli-style --help to see every option.\n",
+			"\n\ni Hint: Run cli-style --no-colour list, or cli-style --help to see the commands and shared options.\n",
 		);
 	});
 
@@ -382,7 +386,9 @@ describe("Root usage errors", () => {
 			stdout: "",
 			stderr: expect.stringContaining('"-v" is not a cli-style option.'),
 		});
-		expect(result.stderr).toEndWith("\n\ni Hint: Run cli-style --help to see every option.\n");
+		expect(result.stderr).toEndWith(
+			"\n\ni Hint: Run cli-style --help to see the commands and shared options.\n",
+		);
 	});
 
 	test("Points straight to help when no command is close", () => {
@@ -405,28 +411,161 @@ test("Accepts the no-color alias before a command", () => {
 	});
 });
 
-test("Runs a command after the end-of-options separator", () => {
-	expect(runCli(["--plain", "--", "describe", "status"])).toEqual({
-		exitCode: 0,
-		stderr: "",
-		stdout: expect.stringContaining("JavaScript: status"),
+test("Rejects a stray separator before the command and ignores JSON mode after it", () => {
+	// A flag before the separator keeps Bun from consuming the separator itself.
+	expect(runCli(["--plain", "--", "list", "--json"])).toEqual({
+		exitCode: 64,
+		stderr: expect.stringContaining('Remove "--" from this command.'),
+		stdout: "",
+	});
+});
+
+test("Keeps JSON mode selected before a stray separator", () => {
+	const result = runCli(["--json", "describe", "--", "status"]);
+
+	expect(result).toEqual({ exitCode: 64, stderr: "", stdout: expect.any(String) });
+	expect(readJsonLine(result.stdout)).toEqual({
+		ok: false,
+		error: { code: "UNEXPECTED_ARGUMENT", message: 'Remove "--" from this command.' },
+	});
+});
+
+// Each mistake is exercised with text output and with a leading --json flag.
+const usageErrors = [
+	{
+		args: ["list", "--jsno"],
+		code: "UNKNOWN_OPTION",
+		message: '"--jsno" is not an option for cli-style list.',
+		hint: "Run cli-style list --json, or cli-style list --help to see its options.",
+	},
+	{
+		args: ["describe", "statsu"],
+		code: "UNKNOWN_RENDERER",
+		message: '"statsu" is not a renderer.',
+		hint: "Run cli-style describe status, or cli-style list to see every renderer.",
+	},
+	{
+		args: ["describe"],
+		code: "MISSING_RENDERER",
+		message: "Choose a renderer name.",
+		hint: "Run cli-style list to see every renderer.",
+	},
+	{
+		args: ["render", "status", "--width", "abc"],
+		code: "INVALID_OPTION_VALUE",
+		message: '"abc" is not a valid --width. Use a whole number above 0.',
+		hint: "Run cli-style render --help to see its options.",
+	},
+	{
+		args: ["render"],
+		code: "MISSING_RENDERER",
+		message: "Choose a renderer name.",
+		hint: "Run cli-style list to see every renderer.",
+	},
+	{
+		args: ["gallery", "--section", "pattrens"],
+		code: "UNKNOWN_GALLERY_SECTION",
+		message: '"pattrens" is not a gallery section. Choose primitives or patterns.',
+		hint: "Run cli-style gallery --section patterns, or cli-style gallery --help to see its options.",
+	},
+	{
+		args: ["gallery", "--fixture=hepl"],
+		code: "UNKNOWN_GALLERY_FIXTURE",
+		message: '"hepl" is not a gallery fixture.',
+		hint: "Run cli-style gallery --fixture=help, or cli-style gallery --help to see every fixture.",
+	},
+	{
+		args: ["adapter-path", "bsah"],
+		code: "UNKNOWN_ADAPTER",
+		message: '"bsah" is not an adapter. Choose bash, python or swift.',
+		hint: "Run cli-style adapter-path bash, or cli-style adapter-path --help to see its options.",
+	},
+	{
+		args: ["adapter-path"],
+		code: "MISSING_ADAPTER",
+		message: "Choose bash, python or swift.",
+		hint: "Run cli-style adapter-path --help to see an example.",
+	},
+];
+
+test.each(usageErrors)("Explains $code for $args in text", ({ args, message, hint }) => {
+	const result = runCli(args);
+
+	expect(result).toEqual({ exitCode: 64, stdout: "", stderr: expect.stringContaining(message) });
+	expect(result.stderr).toContain(hint);
+});
+
+test.each(usageErrors)("Explains $code for $args in JSON", ({ args, code, message }) => {
+	const result = runCli(["--json", ...args]);
+
+	expect(result).toEqual({ exitCode: 64, stderr: "", stdout: expect.any(String) });
+	expect(readJsonLine(result.stdout)).toEqual({ ok: false, error: { code, message } });
+});
+
+test("Keeps prefix options, inline values and shell quotes in an option correction", () => {
+	const result = runCli(["--plain", "render", "status", "--widht=42", "it's extra"]);
+
+	expect(result).toEqual({
+		exitCode: 64,
+		stdout: "",
+		stderr: expect.stringContaining(
+			"Run cli-style --plain render status --width=42 'it'\\''s extra',",
+		),
 	});
 });
 
 test.each([
-	["list", "--oops", "--json", "Usage: cli-style list"],
-	["describe", "invented", "--json", "Unknown renderer: invented"],
-	["render", "status", "--json", "Render does not support json output"],
-	["gallery", "--json", "Gallery does not support json output"],
-	["adapter-path", "invented", "--json", "Unknown adapter: invented"],
-])("Keeps plain-text errors from %s in JSON mode", (...argsAndMessage) => {
-	// The last table cell is the expected error message.
-	const message = argsAndMessage.pop();
+	{
+		args: ["--plain", "list", "--profile=json"],
+		code: "UNKNOWN_OPTION",
+		message: '"--profile=json" is not an option for cli-style list.',
+	},
+	{
+		args: ["rendr", "--profile=json"],
+		code: "UNKNOWN_COMMAND",
+		message: '"rendr" is not a cli-style command.',
+	},
+	{
+		args: ["render", "status", "--profile=json"],
+		code: "JSON_OUTPUT_UNSUPPORTED",
+		message: "The render command produces styled text. Use --json for help and errors only.",
+	},
+	{
+		args: ["gallery", "--json"],
+		code: "JSON_OUTPUT_UNSUPPORTED",
+		message: "The gallery command produces styled text. Use --json for help and errors only.",
+	},
+	{
+		args: ["--json", "adapter-path", "bash"],
+		code: "UNKNOWN_OPTION",
+		message: '"--json" is not an option for cli-style adapter-path.',
+	},
+	{
+		args: ["adapter-path", "bash", "--json"],
+		code: "UNKNOWN_OPTION",
+		message: '"--json" is not an option for cli-style adapter-path.',
+	},
+	{
+		args: ["render", "status", "--width", "abc", "--json"],
+		code: "INVALID_OPTION_VALUE",
+		message: '"abc" is not a valid --width. Use a whole number above 0.',
+	},
+])("Reports $code when $args selects JSON mode", ({ args, code, message }) => {
+	const result = runCli(args);
 
-	expect(runCli(argsAndMessage)).toEqual({ exitCode: 1, stdout: "", stderr: `${message}\n` });
+	expect(result).toEqual({ exitCode: 64, stderr: "", stdout: expect.any(String) });
+	expect(readJsonLine(result.stdout)).toEqual({ ok: false, error: { code, message } });
 });
 
-test("Reports a broken command import while root help remains available", () => {
+test("Keeps the one-line render input error and exit code for adapters", () => {
+	expect(runCli(["render", "status"])).toEqual({
+		exitCode: 1,
+		stderr: "Render input must be valid JSON\n",
+		stdout: "",
+	});
+});
+
+test("Reports broken command imports and unexpected failures while root help remains available", () => {
 	// Replace a command module in isolation, so the real checkout stays runnable.
 	const fixture = mkdtempSync(join(tmpdir(), "cli-style-command-line-"));
 
@@ -465,6 +604,38 @@ test("Reports a broken command import while root help remains available", () => 
 		expect(readJsonLine(result.stdout)).toEqual({
 			ok: false,
 			error: { code: "COMMAND_LOAD_FAILED", message: 'Could not load the "render" command.' },
+		});
+
+		// A second fixture loads successfully and throws only when the command runs.
+		writeFileSync(
+			join(fixture, "src/cli/render-command.js"),
+			[
+				"export const renderCommandHelp = {};",
+				"export function parseRenderRequest() { return { renderer: 'status' }; }",
+				'export function renderJsonInput() { throw new Error("Test rendering failed"); }',
+			].join("\n"),
+		);
+
+		// The error and its stack both belong on standard error in every output mode.
+		const runtimeFailure =
+			/^error: Test rendering failed\r?\n[ \t]+at [^\r\n]*render-command\.js:\d+:\d+/mu;
+
+		expect(runCli(["render", "status"], fixture)).toEqual({
+			exitCode: 1,
+			stderr: expect.stringMatching(runtimeFailure),
+			stdout: "",
+		});
+
+		const failedRender = runCli(["render", "status", "--profile=json"], fixture);
+
+		expect(failedRender).toEqual({
+			exitCode: 1,
+			stderr: expect.stringMatching(runtimeFailure),
+			stdout: expect.any(String),
+		});
+		expect(readJsonLine(failedRender.stdout)).toEqual({
+			ok: false,
+			error: { code: "COMMAND_FAILED", message: 'Could not run the "render" command.' },
 		});
 	} finally {
 		rmSync(fixture, { recursive: true, force: true });

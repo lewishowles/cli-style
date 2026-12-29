@@ -218,13 +218,16 @@ describe("Catalogue commands", () => {
 		expect(data.fields).toEqual(["max", "value", "barWidth", "tone"]);
 	});
 
-	test("Rejects invalid requests", () => {
-		expect(() => parseCatalogueRequest("describe", [])).toThrow(
-			"Usage: cli-style describe <renderer>",
-		);
-		expect(() => parseCatalogueRequest("describe", ["missing"])).toThrow(
-			"Unknown renderer: missing",
-		);
+	test.each([
+		{ args: [], code: "MISSING_RENDERER", message: "Choose a renderer name." },
+		{ args: ["missing"], code: "UNKNOWN_RENDERER", message: '"missing" is not a renderer.' },
+	])("Reports $code for an invalid description request", ({ args, code, message }) => {
+		try {
+			parseCatalogueRequest("describe", args);
+			throw new Error("Expected the description request to fail");
+		} catch (error) {
+			expect(error).toMatchObject({ code, message });
+		}
 	});
 
 	test("Keeps render validation and catalogue names aligned", () => {

@@ -30,8 +30,20 @@ const appearanceOptions = [
 	},
 ];
 
+// The documented appearance flags are suggested in help order.
+const appearanceOptionNames = appearanceOptions.flatMap(({ term }) => term.split(", "));
+
+// The American spelling is accepted alongside the documented appearance flags.
+export const appearanceFlags = new Set([...appearanceOptionNames, "--no-color"]);
+
+// Both the root and the commands accept these help flags.
+export const helpFlags = helpOption.term.split(", ");
+
+// Shared options to suggest when one is mistyped, in help order.
+export const sharedOptionNames = ["--json", ...appearanceOptionNames, ...helpFlags];
+
 // List the profiles that render text in their declared order.
-const textProfiles = Object.values(profiles).filter((profile) => profile !== profiles.JSON);
+export const textProfiles = Object.values(profiles).filter((profile) => profile !== profiles.JSON);
 
 // Render and gallery accept the same presentation options.
 export const textOutputHelpOptions = [
@@ -45,6 +57,7 @@ export const textOutputHelpOptions = [
 		description: "Set the output width.",
 		annotation: "default: terminal width, or 80",
 	},
+	{ term: "--json", description: "Print help and errors as JSON." },
 	...appearanceOptions,
 	helpOption,
 ];

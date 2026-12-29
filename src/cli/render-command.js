@@ -1,3 +1,4 @@
+import { rendererNames } from "../catalogue/renderer-catalogue.js";
 import { agentTranscript } from "../patterns/agent-transcript.js";
 import { auditFinding } from "../patterns/audit-finding.js";
 import { commandResult } from "../patterns/command-result.js";
@@ -24,10 +25,18 @@ import { span } from "../primitives/span.js";
 import { status } from "../primitives/status.js";
 import { step, stepProgress } from "../primitives/step-progress.js";
 import { table } from "../primitives/table.js";
-import { isProfile, profiles } from "../profiles/profiles.js";
-import { textOutputHelpOptions } from "./help.js";
+import {
+	jsonOutputUnsupported,
+	missingName,
+	renderInputError,
+	unexpectedArgument,
+	unknownOption,
+	unknownRenderer,
+} from "./error-codes.js";
+import { appearanceFlags, sharedOptionNames, textOutputHelpOptions } from "./help.js";
+import { readWidth, validateProfile } from "./option-values.js";
 
-export { rendererNames } from "../catalogue/renderer-catalogue.js";
+export { rendererNames };
 
 // Render help shows how to pipe a complete JSON object to a named renderer.
 export const renderCommandHelp = {
@@ -169,62 +178,78 @@ const renderers = {
 	"task-summary": (input, options) => taskSummary(input, options),
 };
 
-// Global rendering flags accepted after `render <renderer>`.
-const globalRenderingFlags = new Set([
-	"--dark",
-	"--light",
-	"--no-color",
-	"--no-colour",
-	"--no-unicode",
-	"--plain",
-]);
+// Profile and width take values in either option form.
+const valueOptions = ["--profile", "--width"];
 
-// Renderer names exposed for help text and tests.
+// Corrections use the option spellings shown in help.
+const optionNames = [...valueOptions, ...sharedOptionNames];
 
 /**
  * Parse render command arguments.
  *
  * @param  {string[]}  args
  *     Arguments after the render command.
+ * @param  {boolean}  [jsonMode]
+ *     Whether the entry point selected JSON for this invocation.
  * @returns  {RenderRequest}
  *     Render request.
  */
-export function parseRenderRequest(args = []) {
+export function parseRenderRequest(args = [], jsonMode = false) {
+	// A render request needs one renderer and can override the output width.
 	/** @type {Partial<RenderRequest>} */
-	const request = {
-		renderer: undefined,
-		width: undefined,
-	};
+	const request = { renderer: undefined, width: undefined };
 
 	for (let index = 0; index < args.length; index += 1) {
+		// Compare only the option name, so --name=value matches too. Errors still quote the whole argument.
 		const argument = args[index];
+		const option = argument.split("=", 1)[0];
 
-		if (argument === "--profile") {
-			validateRenderProfile(readOptionValue(args, index, argument));
-			index += 1;
-		} else if (argument.startsWith("--profile=")) {
-			validateRenderProfile(readInlineOptionValue(argument, "--profile"));
-		} else if (argument === "--width") {
-			request.width = readWidthValue(readOptionValue(args, index, argument));
-			index += 1;
-		} else if (argument.startsWith("--width=")) {
-			request.width = readWidthValue(readInlineOptionValue(argument, "--width"));
-		} else if (argument === "--json") {
-			throw new Error("Render does not support json output");
-		} else if (globalRenderingFlags.has(argument)) {
-			// Accepted here because createCliStyle() has already resolved these flags.
+		if (option === "--profile") {
+			index = validateProfile("render", args, index);
+		} else if (option === "--width") {
+			const widthOption = readWidth("render", args, index);
+
+			request.width = widthOption.width;
+			index = widthOption.index;
+		} else if (appearanceFlags.has(argument) || argument === "--json") {
+			// The entry point resolves appearance and output mode before loading the command.
+		} else if (argument === "--" || (!argument.startsWith("-") && request.renderer !== undefined)) {
+			throw unexpectedArgument("render", argument);
 		} else if (argument.startsWith("-")) {
-			throw new Error(`Unknown render option: ${argument}`);
-		} else if (request.renderer !== undefined) {
-			throw new Error(`Unexpected render argument: ${argument}`);
+			throw unknownOption(
+				"render",
+				argument,
+				index,
+				option === argument ? optionNames : valueOptions,
+			);
+		} else if (!Object.hasOwn(renderers, argument)) {
+			throw unknownRenderer(argument, index, rendererNames);
 		} else {
 			request.renderer = argument;
 		}
 	}
 
-	validateRequest(request);
+	requireRenderer(request);
+
+	if (jsonMode) {
+		throw jsonOutputUnsupported("render");
+	}
 
 	return request;
+}
+
+/**
+ * Require a renderer before the parsed request can be used.
+ *
+ * @param  {Partial<RenderRequest>}  request
+ *     The request with the options and any renderer supplied on the command line.
+ * @returns  {asserts request is RenderRequest}
+ *     Returns only when the request includes a renderer.
+ */
+function requireRenderer(request) {
+	if (request.renderer === undefined) {
+		throw missingName("render", "renderer");
+	}
 }
 
 /**
@@ -240,115 +265,16 @@ export function parseRenderRequest(args = []) {
  *     Rendered text.
  */
 export function renderJsonInput(json, request, options = {}) {
-	if (options.profile === profiles.JSON) {
-		throw new Error("Render does not support json output");
-	}
-
 	const input = parseJsonObject(json);
 	const renderer = renderers[request.renderer];
 
-	// The JSON profile is rejected above, so the selected renderer returns text.
+	// The command parser accepts only text output, so the selected renderer returns text.
 	return /** @type {string} */ (
 		renderer(input, {
 			...options,
 			width: request.width ?? options.width,
 		})
 	);
-}
-
-/**
- * Read a required inline option value.
- *
- * @param  {string}  argument
- *     Full `--option=value` argument.
- * @param  {string}  option
- *     Option name.
- * @returns  {string}
- *     Option value.
- */
-function readInlineOptionValue(argument, option) {
-	const value = argument.slice(`${option}=`.length);
-
-	if (value === "") {
-		throw new Error(`Missing value for ${option}`);
-	}
-
-	return value;
-}
-
-/**
- * Read a required option value.
- *
- * @param  {string[]}  args
- *     Command arguments.
- * @param  {number}  index
- *     Option index.
- * @param  {string}  option
- *     Option name.
- * @returns  {string}
- *     Option value.
- */
-function readOptionValue(args, index, option) {
-	const value = args[index + 1];
-
-	if (value === undefined || value.startsWith("-")) {
-		throw new Error(`Missing value for ${option}`);
-	}
-
-	return value;
-}
-
-/**
- * Parse a render width option.
- *
- * @param  {string}  value
- *     Width argument value.
- * @returns  {number}
- *     Positive integer width.
- */
-function readWidthValue(value) {
-	const width = Number(value);
-
-	if (!Number.isInteger(width) || width <= 0) {
-		throw new Error("Render width must be a positive integer");
-	}
-
-	return width;
-}
-
-/**
- * Validate a render text profile.
- *
- * @param  {string}  profile
- *     Requested output profile.
- * @returns  {void}
- */
-function validateRenderProfile(profile) {
-	if (!isProfile(profile)) {
-		throw new Error(`Unknown profile: ${profile}`);
-	}
-
-	if (profile === profiles.JSON) {
-		throw new Error("Render does not support json output");
-	}
-}
-
-/**
- * Validate render request values.
- *
- * @param  {Partial<RenderRequest>}  request
- *     Parsed render request.
- * @returns  {asserts request is RenderRequest}
- *     Returns only when the request names a known renderer; throws otherwise.
- */
-function validateRequest(request) {
-	if (request.renderer === undefined) {
-		throw new Error("Missing renderer");
-	}
-
-	if (!Object.hasOwn(renderers, request.renderer)) {
-		throw new Error(`Unknown renderer: ${request.renderer}`);
-	}
 }
 
 /**
@@ -365,11 +291,11 @@ function parseJsonObject(json) {
 	try {
 		input = JSON.parse(json);
 	} catch {
-		throw new Error("Render input must be valid JSON");
+		throw renderInputError("Render input must be valid JSON");
 	}
 
 	if (input === null || Array.isArray(input) || typeof input !== "object") {
-		throw new Error("Render input must be a JSON object");
+		throw renderInputError("Render input must be a JSON object");
 	}
 
 	return input;

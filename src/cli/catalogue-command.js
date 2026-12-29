@@ -1,5 +1,10 @@
-import { getRendererMetadata, rendererCatalogue } from "../catalogue/renderer-catalogue.js";
-import { helpOption } from "./help.js";
+import {
+	getRendererMetadata,
+	rendererCatalogue,
+	rendererNames,
+} from "../catalogue/renderer-catalogue.js";
+import { missingName, unexpectedArgument, unknownOption, unknownRenderer } from "./error-codes.js";
+import { appearanceFlags, helpOption, sharedOptionNames } from "./help.js";
 
 // Discovery help shows how to find a renderer name and inspect its fields.
 export const catalogueHelp = {
@@ -47,17 +52,6 @@ export const catalogueHelp = {
  * @typedef {{command: "list"} | {command: "describe", renderer: string}} CatalogueRequest
  */
 
-// Rendering flags are resolved before catalogue command parsing.
-const globalRenderingFlags = new Set([
-	"--dark",
-	"--json",
-	"--light",
-	"--no-color",
-	"--no-colour",
-	"--no-unicode",
-	"--plain",
-]);
-
 /**
  * Parse a catalogue discovery request.
  *
@@ -69,32 +63,47 @@ const globalRenderingFlags = new Set([
  *     Parsed catalogue request.
  */
 export function parseCatalogueRequest(command, args = []) {
-	const commandArgs = args.filter((argument) => !globalRenderingFlags.has(argument));
+	// A description needs one renderer. A list takes no positional arguments.
+	let renderer;
 
-	if (command === "list" && commandArgs.length === 0) {
-		return {
-			command,
-		};
+	for (const [index, argument] of args.entries()) {
+		if (appearanceFlags.has(argument) || argument === "--json") {
+			continue;
+		}
+
+		if (argument === "--") {
+			throw unexpectedArgument(command, argument);
+		}
+
+		if (argument.startsWith("-")) {
+			throw unknownOption(
+				command,
+				argument,
+				index,
+				argument.includes("=") ? [] : sharedOptionNames,
+			);
+		}
+
+		if (command === "list" || renderer !== undefined) {
+			throw unexpectedArgument(command, argument);
+		}
+
+		if (getRendererMetadata(argument) === undefined) {
+			throw unknownRenderer(argument, index, rendererNames);
+		}
+
+		renderer = argument;
 	}
 
-	if (
-		command === "describe" &&
-		commandArgs.length === 1 &&
-		getRendererMetadata(commandArgs[0]) !== undefined
-	) {
-		return {
-			command,
-			renderer: commandArgs[0],
-		};
+	if (command === "list") {
+		return { command };
 	}
 
-	if (command === "describe" && commandArgs.length === 1) {
-		throw new Error(`Unknown renderer: ${commandArgs[0]}`);
+	if (renderer === undefined) {
+		throw missingName(command, "renderer");
 	}
 
-	throw new Error(
-		command === "describe" ? "Usage: cli-style describe <renderer>" : "Usage: cli-style list",
-	);
+	return { command: "describe", renderer };
 }
 
 /**
