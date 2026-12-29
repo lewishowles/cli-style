@@ -13,6 +13,7 @@
 
 ### Changed
 
+- Pressing Escape in the gallery picker, or Enter when nothing matches, now shows a cancellation message and exits successfully instead of printing the gallery. Ctrl+C exits with code 130 and prints nothing. The picker is skipped when standard input or standard error is redirected.
 - The Python and Swift adapters now remove only the newline the command adds. Both keep trailing newlines in rendered text, and Swift also keeps leading newlines.
 
 ## 0.20.0 - 2026-11-30

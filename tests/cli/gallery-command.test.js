@@ -294,13 +294,13 @@ describe("parseGalleryRequest", () => {
 			message: "The gallery command produces styled text. Use --json for help and errors only.",
 		},
 		{
-			args: ["--json"],
+			args: ["--interactive", "--json"],
 			jsonMode: true,
 			code: "JSON_OUTPUT_UNSUPPORTED",
 			message: "The gallery command produces styled text. Use --json for help and errors only.",
 		},
 		{
-			args: ["--width", "0"],
+			args: ["--interactive", "--width", "0"],
 			code: "INVALID_OPTION_VALUE",
 			message: '"0" is not a valid --width. Use a whole number above 0.',
 		},

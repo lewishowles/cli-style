@@ -1,7 +1,14 @@
 import { spawnSync } from "node:child_process";
 
-import { galleryFixtures, gallerySections, galleryVariants } from "../gallery/render-gallery.js";
 import {
+	galleryFixtures,
+	gallerySections,
+	galleryVariants,
+	renderGallery,
+} from "../gallery/render-gallery.js";
+import { confirmationResult } from "../patterns/confirmation-result.js";
+import {
+	commandInterrupted,
 	jsonOutputUnsupported,
 	suggestArgument,
 	unexpectedArgument,
@@ -48,7 +55,7 @@ export const galleryHelp = {
 				{
 					term: "--interactive",
 					description:
-						"Pick a section or example with fzf. Shows the whole gallery if fzf is not installed.",
+						"Pick a section or example with fzf. Shows the gallery without the picker if fzf is missing or standard input or standard error is not a terminal.",
 				},
 				{ term: "--variants", description: "Show the gallery once for each variant." },
 				...textOutputHelpOptions,
@@ -180,62 +187,101 @@ export function parseGalleryRequest(args = [], jsonMode = false) {
 }
 
 /**
- * Select a gallery section or fixture through fzf when available.
+ * Show the gallery or report how the picker was closed.
  *
  * @param  {GalleryCommandRequest}  request
  *     Parsed gallery request.
- * @returns  {GalleryCommandRequest}
- *     Selected or unchanged request.
+ * @param  {import("../gallery/render-gallery.js").GalleryOptions}  options
+ *     The appearance of the gallery and cancellation message.
+ * @returns  {string}
+ *     The gallery or the picker cancellation message.
  */
-export function selectInteractiveGalleryRequest(request) {
-	if (request.interactive !== true || !hasFzf()) {
-		return {
-			...request,
-			interactive: false,
-		};
+export function renderGalleryCommand(request, options) {
+	// The picker needs terminal input and draws on standard error.
+	const galleryRequest =
+		request.interactive && process.stdin.isTTY && process.stderr.isTTY
+			? pickGalleryRequest(request)
+			: request;
+
+	if (galleryRequest === undefined) {
+		return renderPickerCancellation(options);
 	}
 
+	return renderGallery(options, galleryRequest);
+}
+
+/**
+ * Run the gallery picker and resolve the request to render.
+ *
+ * @param  {GalleryCommandRequest}  request
+ *     The gallery request before the picker opens.
+ * @returns  {GalleryCommandRequest|undefined}
+ *     The request to render, or undefined when the picker is cancelled.
+ * @throws {typeof commandInterrupted}
+ *     The picker was interrupted with Ctrl+C.
+ */
+function pickGalleryRequest(request) {
+	// Each choice names the gallery section or fixture it opens.
 	const choices = [
 		...gallerySections.map((section) => `section:${section}`),
 		...galleryFixtures.map((fixture) => `fixture:${fixture}`),
 	];
 
-	const selection = spawnSync("fzf", ["--height=60%", "--layout=reverse", "--prompt=Gallery > "], {
-		encoding: "utf8",
-		input: choices.join("\n"),
-		stdio: ["pipe", "pipe", "inherit"],
-	});
+	// Let fzf draw on the terminal while capturing the key and selected item.
+	const selection = spawnSync(
+		"fzf",
+		["--height=60%", "--layout=reverse", "--prompt=Gallery > ", "--expect=esc"],
+		{
+			encoding: "utf8",
+			input: choices.join("\n"),
+			stdio: ["pipe", "pipe", "inherit"],
+		},
+	);
 
-	const value = selection.status === 0 ? selection.stdout.trim() : "";
-
-	if (value === "") {
-		return {
-			...request,
-			interactive: false,
-		};
+	if (selection.status === 130 || selection.signal === "SIGINT") {
+		throw commandInterrupted;
 	}
 
-	const [type, name] = value.split(":");
+	// fzf exits 1 when Enter accepts a search with no matches.
+	if (selection.status === 1) {
+		return undefined;
+	}
+
+	// Show the gallery without the picker if fzf is missing or fails.
+	if (selection.status !== 0) {
+		return request;
+	}
+
+	// With --expect, fzf prints the key on the first line, which is empty for Enter.
+	const [key, choice] = selection.stdout.split("\n");
+
+	if (key === "esc") {
+		return undefined;
+	}
+
+	// A custom fzf key binding can close the picker successfully without a choice.
+	if (!choice) {
+		return request;
+	}
+
+	// A picker choice replaces any section or fixture passed on the command line.
+	const [type, name] = choice.split(":");
 
 	return {
 		...request,
 		fixture: type === "fixture" ? name : undefined,
-		interactive: false,
 		section: type === "section" ? name : undefined,
 	};
 }
 
 /**
- * Check whether the optional fzf binary is available.
+ * Show that the picker closed without a choice.
  *
- * @returns  {boolean}
- *     Whether fzf can be invoked.
+ * @param  {import("../gallery/render-gallery.js").GalleryOptions}  options
+ *     The appearance chosen for the command.
+ * @returns  {string}
+ *     A cancellation message with the CLI's leading blank line.
  */
-function hasFzf() {
-	const result = spawnSync("fzf", ["--version"], {
-		encoding: "utf8",
-		stdio: "ignore",
-	});
-
-	return result.status === 0;
+function renderPickerCancellation(options) {
+	return `\n${confirmationResult({ state: "cancelled", title: "Gallery picker" }, options)}`;
 }

@@ -3,6 +3,7 @@
 import { Buffer } from "node:buffer";
 import {
 	commandFailed,
+	commandInterrupted,
 	commandLoadError,
 	isCliError,
 	unexpectedArgument,
@@ -27,7 +28,7 @@ import { createCliStyle } from "../src/create-cli-style.js";
  * @property {import("../src/patterns/help.js").HelpContent} help
  *     The command's usage, options and examples.
  * @property {(args: string[], ui: import("../src/create-cli-style.js").CliStyle, jsonMode: boolean) => string|Promise<string>} run
- *     The command to call when the user has asked it to do work.
+ *     Returns the text to print.
  */
 
 // Let the process exit after pending writes to redirected streams have finished.
@@ -96,12 +97,18 @@ async function run(args) {
 	try {
 		if (styleArgs.slice(commandIndex + 1).some((argument) => helpFlags.includes(argument))) {
 			console.log(renderHelp(ui, selectedCommand.help));
-		} else {
-			console.log(await selectedCommand.run(commandArgs, ui, jsonMode));
+
+			return 0;
 		}
+
+		console.log(await selectedCommand.run(commandArgs, ui, jsonMode));
 
 		return 0;
 	} catch (error) {
+		if (error === commandInterrupted) {
+			return error.exitCode;
+		}
+
 		if (isCliError(error)) {
 			return showExpectedError(error, commandContext);
 		}
@@ -130,18 +137,13 @@ async function loadCommand(command) {
 			};
 		}
 		case "gallery": {
-			const { galleryHelp, parseGalleryRequest, selectInteractiveGalleryRequest } =
+			const { galleryHelp, parseGalleryRequest, renderGalleryCommand } =
 				await import("../src/cli/gallery-command.js");
-
-			const { renderGallery } = await import("../src/gallery/render-gallery.js");
 
 			return {
 				help: galleryHelp,
 				run: (args, ui, jsonMode) =>
-					renderGallery(
-						ui.options,
-						selectInteractiveGalleryRequest(parseGalleryRequest(args, jsonMode)),
-					),
+					renderGalleryCommand(parseGalleryRequest(args, jsonMode), ui.options),
 			};
 		}
 		case "list":

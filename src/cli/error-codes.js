@@ -25,6 +25,9 @@ import { choiceFormatter } from "./help.js";
  * @typedef {Pick<CliError, "code" | "exitCode" | "message">} CommandFailure
  */
 
+// The entry point returns this status without printing a result or an error.
+export const commandInterrupted = { exitCode: 130 };
+
 /**
  * Explain an unrecognised root command and point to the command list.
  *

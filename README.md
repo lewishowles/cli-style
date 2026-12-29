@@ -887,6 +887,7 @@ The response structure is stable as the catalogue grows. Scripts should tolerate
 | `1`       | Unexpected failure.                                                     |
 | `64`      | Invalid or incomplete command arguments, or input required from a pipe. |
 | `65`      | Unusable piped input.                                                   |
+| `130`     | Stopped with Ctrl+C.                                                    |
 
 | Error code                                                                      | Exit code | Meaning                                                                                    |
 | ------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------ |
