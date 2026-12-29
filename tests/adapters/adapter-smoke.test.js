@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, test } from "bun:test";
-import { stripAnsi } from "../../src/index.js";
+import { createCliStyle, stripAnsi } from "../../src/index.js";
 
 // Prefix emitted by the macOS `script` command before pseudo-terminal output.
 const pseudoTerminalPrefix = `^D${String.fromCharCode(8)}${String.fromCharCode(8)}`;
@@ -12,6 +12,31 @@ const pseudoTerminalPrefix = `^D${String.fromCharCode(8)}${String.fromCharCode(8
 // The longest each Python process may run before it is stopped, so a hung process fails its test
 // instead of blocking the whole suite.
 const pythonSpawnTimeout = 10_000;
+
+// Both adapters render the same command help, including an option with a default.
+const helpContent = {
+	title: "project-tool",
+	tagline: "Inspect project files and report the checks that need attention.",
+	usage: ["project-tool check <path> [options]"],
+	sections: [
+		{
+			heading: "commands",
+			rows: [{ term: "check <path>", description: "Inspect a project path." }],
+		},
+		{
+			heading: "options",
+			rows: [
+				{
+					term: "--format <name>",
+					description: "Choose the report format.",
+					annotation: "(default: text)",
+				},
+			],
+		},
+	],
+	examples: ["project-tool check src/"],
+	hint: "Run project-tool check --help for more options.",
+};
 
 /**
  * Run a Python status render with optional terminal and environment inputs.
@@ -298,6 +323,45 @@ describe("Adapter smoke tests", () => {
 		expect(result.stdout).toContain("Data");
 		expect(result.stderr).toBe("");
 	}, 30000);
+
+	test("Python help matches JavaScript help at wide and narrow widths with and without colour", () => {
+		for (const width of [80, 32]) {
+			for (const colour of [true, false]) {
+				// Control the child terminal settings so the comparison is independent of the test runner.
+				const env = { ...process.env, CI: "0", FORCE_COLOR: colour ? "1" : "0", TERM: "xterm" };
+
+				delete env.NO_COLOR;
+
+				// Match the adapter's theme and width when producing the JavaScript screen.
+				const ui = createCliStyle({ argv: ["--dark"], env, width });
+
+				// Write the adapter's return value directly so the comparison includes both blank lines.
+				const result = spawnSync(
+					"python3",
+					[
+						"-c",
+						[
+							"import json",
+							"import sys",
+							"from adapters.python.cli_style import help",
+							`sys.stdout.write(help(**json.load(sys.stdin), binary='./bin/cli-style.js', width=${width}, extra_args=['--dark']))`,
+						].join("\n"),
+					],
+					{
+						encoding: "utf8",
+						env,
+						input: JSON.stringify(helpContent),
+						timeout: pythonSpawnTimeout,
+					},
+				);
+
+				expect(result.status).toBe(0);
+				expect(result.stderr).toBe("");
+				expect(result.stdout).toBe(ui.help(helpContent));
+				expect(result.stdout !== stripAnsi(result.stdout)).toBe(colour);
+			}
+		}
+	}, 45000);
 
 	test("Python adapter preserves colour for a TTY caller", () => {
 		const result = runPythonStatus({
@@ -600,11 +664,18 @@ describe("Adapter smoke tests", () => {
 			[
 				"-c",
 				[
-					"from adapters.python.cli_style import CliStyleNotFoundError, render",
+					"from adapters.python.cli_style import CliStyleNotFoundError, help, render",
 					"missing_binary = '/missing/cli-style'",
 					"print(render('status', {'status': 'ok', 'nested': {'count': 2}}, binary=missing_binary))",
+					"print(help(title='project-tool', binary=missing_binary))",
 					"try:",
 					"\trender('status', {}, binary=missing_binary, raise_on_missing=True)",
+					"except CliStyleNotFoundError as error:",
+					"\tprint(error)",
+					"else:",
+					"\traise SystemExit(1)",
+					"try:",
+					"\thelp(title='project-tool', binary=missing_binary, raise_on_missing=True)",
 					"except CliStyleNotFoundError as error:",
 					"\tprint(error)",
 					"else:",
@@ -621,6 +692,11 @@ describe("Adapter smoke tests", () => {
 		expect(result.stdout.trim().split("\n")).toEqual([
 			"nested: {'count': 2}",
 			"status: ok",
+			"examples: []",
+			"sections: []",
+			"title: project-tool",
+			"usage: []",
+			"cli-style binary not found: /missing/cli-style",
 			"cli-style binary not found: /missing/cli-style",
 		]);
 		expect(result.stderr).toBe("");
@@ -661,6 +737,61 @@ describe("Adapter smoke tests", () => {
 			rmSync(temporaryDirectory, { force: true, recursive: true });
 		}
 	}, 90000);
+
+	test("Swift help matches JavaScript help including both blank lines", () => {
+		// The temporary folder holds the Swift runner's source and compiled executable.
+		const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));
+		// The test executable reads help content from stdin.
+		const swiftBinaryPath = join(temporaryDirectory, "help-runner");
+		// The source file holds the entry point for the test executable.
+		const swiftSourcePath = join(temporaryDirectory, "help-runner.swift");
+		// A narrow width exercises the stacked option layout.
+		const width = 32;
+
+		try {
+			// Print exactly what the wrapper returns, including its surrounding blank lines.
+			const result = spawnSync(
+				"bash",
+				[
+					"-c",
+					[
+						`cat > "${swiftSourcePath}" <<'SWIFT'`,
+						"import Foundation",
+						"@main",
+						"struct Runner {",
+						"  static func main() throws {",
+						"    let input = FileHandle.standardInput.readDataToEndOfFile()",
+						"    let content = try JSONSerialization.jsonObject(with: input) as? [String: Any]",
+						`    let options = CliStyleOptions(binary: "./bin/cli-style.js", profile: "plain", width: ${width})`,
+						"    let output = try CliStyle.help(",
+						'      title: content?["title"] as? String,',
+						'      tagline: content?["tagline"] as? String,',
+						'      usage: content?["usage"] as? [String],',
+						'      sections: content?["sections"] as? [[String: Any]],',
+						'      examples: content?["examples"] as? [String],',
+						'      hint: content?["hint"] as? String,',
+						"      options: options",
+						"    )",
+						'    print(output, terminator: "")',
+						"  }",
+						"}",
+						"SWIFT",
+						`swiftc -o "${swiftBinaryPath}" adapters/swift/Sources/CliStyle/CliStyle.swift adapters/swift/Sources/CliStyle/Wrappers.swift "${swiftSourcePath}" && exec "${swiftBinaryPath}"`,
+					].join("\n"),
+				],
+				{ encoding: "utf8", input: JSON.stringify(helpContent), timeout: 30000 },
+			);
+
+			// Compare against the same fixture rendered directly by JavaScript.
+			const ui = createCliStyle({ profile: "plain", width });
+
+			expectSwiftCommandSuccess(result, "Swift help command");
+			expect(result.stderr).toBe("");
+			expect(result.stdout).toBe(ui.help(helpContent));
+		} finally {
+			rmSync(temporaryDirectory, { force: true, recursive: true });
+		}
+	}, 35000);
 
 	test("Swift package exposes a public module", () => {
 		const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-module-"));

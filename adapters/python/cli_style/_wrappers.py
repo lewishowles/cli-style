@@ -255,6 +255,32 @@ def error_block(
 	return render("error-block", data, **kwargs)
 
 
+def help(
+	title: str | None = None,
+	tagline: str | None = None,
+	usage: list[str] | None = None,
+	sections: list[dict[str, Any]] | None = None,
+	examples: list[str] | None = None,
+	hint: str | None = None,
+	**kwargs: Any,
+) -> str:
+	"""Return help output; extra keyword arguments go to render()."""
+	data = {
+		"usage": [] if usage is None else usage,
+		"sections": [] if sections is None else sections,
+		"examples": [] if examples is None else examples,
+	}
+
+	if title is not None:
+		data["title"] = title
+	if tagline is not None:
+		data["tagline"] = tagline
+	if hint is not None:
+		data["hint"] = hint
+
+	return render("help", data, **kwargs)
+
+
 def hint(
 	message: str,
 	**kwargs: Any,

@@ -5,6 +5,7 @@ import { compactDataTable } from "../patterns/compact-data-table.js";
 import { confirmationResult } from "../patterns/confirmation-result.js";
 import { diagnosticReport } from "../patterns/diagnostic-report.js";
 import { diffBlock } from "../patterns/diff-block.js";
+import { help } from "../patterns/help.js";
 import { nextStepBlock } from "../patterns/next-step-block.js";
 import { quoteBlock } from "../patterns/quote-block.js";
 import { taskSummary } from "../patterns/task-summary.js";
@@ -74,6 +75,7 @@ const renderers = {
 			...options,
 			width: input.width ?? options.width,
 		}),
+	help,
 	hint: (input, options) =>
 		hint(input.message, {
 			...input,

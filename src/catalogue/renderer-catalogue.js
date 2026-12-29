@@ -467,6 +467,50 @@ const rendererDefinitions = [
 		fixture: undefined,
 	},
 	{
+		name: "help",
+		category: "pattern",
+		api: "help",
+		params: [
+			{
+				name: "title",
+				type: "string",
+				required: false,
+				default: null,
+			},
+			{
+				name: "tagline",
+				type: "string",
+				required: false,
+				default: null,
+			},
+			{
+				name: "usage",
+				type: "string[]",
+				required: false,
+				default: [],
+			},
+			{
+				name: "sections",
+				type: "object[]",
+				required: false,
+				default: [],
+			},
+			{
+				name: "examples",
+				type: "string[]",
+				required: false,
+				default: [],
+			},
+			{
+				name: "hint",
+				type: "string",
+				required: false,
+				default: null,
+			},
+		],
+		fixture: "help",
+	},
+	{
 		name: "hint",
 		category: "primitive",
 		api: "hint",
