@@ -24,7 +24,29 @@ import { status } from "../primitives/status.js";
 import { step, stepProgress } from "../primitives/step-progress.js";
 import { table } from "../primitives/table.js";
 import { isProfile, profiles } from "../profiles/profiles.js";
+import { textOutputHelpOptions } from "./help.js";
+
 export { rendererNames } from "../catalogue/renderer-catalogue.js";
+
+// Render help shows how to pipe a complete JSON object to a named renderer.
+export const renderCommandHelp = {
+	title: "cli-style render",
+	tagline: "Render JSON from standard input as styled text.",
+	usage: "cli-style render <renderer> [options]",
+	sections: [
+		{
+			heading: "Arguments",
+			rows: [
+				{ term: "<renderer>", description: "A name from cli-style list.", annotation: "required" },
+			],
+		},
+		{ heading: "Options", rows: textOutputHelpOptions },
+	],
+	examples: [
+		`echo '{"type":"success","label":"Build passed","detail":"184 tests"}' | cli-style render status`,
+	],
+	hint: "Run cli-style describe <renderer> to see the fields to put in the JSON.",
+};
 
 /**
  * A validated renderer name and an optional output width.

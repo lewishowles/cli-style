@@ -1,13 +1,112 @@
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, test } from "bun:test";
 
 // Resolve the command and fixture files independently of the test runner's working directory.
 const projectRoot = join(import.meta.dir, "../..");
 // Use a stable terminal width and profile when asserting redirected output.
 const terminalEnv = { ...process.env, CI: "0", COLUMNS: "100", FORCE_COLOR: "0", NO_COLOR: "1" };
+
+// Use the same example to check the help wording and to run the command in a shell.
+const renderExample = `echo '{"type":"success","label":"Build passed","detail":"184 tests"}' | cli-style render status`;
+
+// These flags appear together wherever the command documents appearance settings.
+const appearanceRows = [
+	{ term: "--plain" },
+	{ term: "--no-colour" },
+	{ term: "--no-unicode" },
+	{ term: "--light, --dark" },
+	{ term: "-h, --help" },
+];
+
+// Render and gallery both document width before the appearance settings.
+const widthAndAppearanceRows = [{ term: "--width <columns>" }, ...appearanceRows];
+
+// List and describe both document JSON output and help.
+const catalogueOptionRows = [{ term: "--json" }, { term: "-h, --help" }];
+
+// Each case records the command's own usage, example and complete set of help terms.
+const commandHelpCases = [
+	{
+		command: "list",
+		usageArgs: "",
+		example: "cli-style list --json",
+		sections: [{ heading: "Options", rows: catalogueOptionRows }],
+	},
+	{
+		command: "describe",
+		usageArgs: " <renderer>",
+		example: "cli-style describe progress-bar --json",
+		sections: [
+			{ heading: "Arguments", rows: [{ term: "<renderer>" }] },
+			{ heading: "Options", rows: catalogueOptionRows },
+		],
+	},
+	{
+		command: "render",
+		usageArgs: " <renderer>",
+		example: renderExample,
+		sections: [
+			{ heading: "Arguments", rows: [{ term: "<renderer>" }] },
+			{
+				heading: "Options",
+				rows: [
+					{
+						term: "--profile <name>",
+						description: "Choose the output style: human, agent, diagnostic, ci or plain.",
+					},
+					...widthAndAppearanceRows,
+				],
+			},
+		],
+	},
+	{
+		command: "gallery",
+		usageArgs: " [variant]",
+		example: "cli-style gallery --fixture help --width 64",
+		sections: [
+			{
+				heading: "Arguments",
+				rows: [
+					{
+						term: "[variant]",
+						description: "Preview one kind of terminal: current, no-colour, no-unicode or plain.",
+					},
+				],
+			},
+			{
+				heading: "Options",
+				rows: [
+					{ term: "--section <name>", description: "Show only primitives or patterns." },
+					{
+						term: "--fixture <name>",
+						description:
+							"Show one example: diagnostic-report, reporter, command-result, task-summary, agent-transcript, audit-finding, compact-data-table, compact-data-table-narrow, confirmation-result, next-step-block, diff-block, help, quote-block, sparkline, spinner.",
+					},
+					{ term: "--interactive" },
+					{ term: "--variants" },
+					{ term: "--profile <name>" },
+					...widthAndAppearanceRows,
+				],
+			},
+		],
+	},
+	{
+		command: "adapter-path",
+		usageArgs: " <adapter>",
+		example: 'source "$(cli-style adapter-path bash)"',
+		sections: [
+			{
+				heading: "Arguments",
+				rows: [{ term: "<adapter>", description: "The adapter to find: bash, python or swift." }],
+			},
+			{ heading: "Options", rows: [{ term: "-h, --help" }] },
+		],
+	},
+];
 
 describe("Root command help", () => {
 	test.each([{ args: [] }, { args: ["--help"] }, { args: ["-h"] }, { args: ["--plain", "--"] }])(
@@ -22,7 +121,9 @@ describe("Root command help", () => {
 			});
 			expect(result.stdout).toContain("% cli-style <command> [options]");
 			expect(result.stdout).toContain("Print the path to the Bash, Python or Swift adapter.");
-			expect(result.stdout).toContain("Run cli-style gallery --help to see the gallery options.");
+			expect(result.stdout).toContain(
+				"Run cli-style <command> --help to see a command's arguments and options.",
+			);
 		},
 	);
 
@@ -45,19 +146,129 @@ describe("Root command help", () => {
 								{ term: "list", description: "List the available renderers." },
 							]),
 						},
-						{ heading: "Options", rows: expect.any(Array) },
+						{
+							heading: "Options",
+							rows: [{ term: "--json" }, ...appearanceRows].map((row) =>
+								expect.objectContaining(row),
+							),
+						},
 					],
 					examples: [
 						"cli-style list",
 						"cli-style describe status",
 						"cli-style gallery --section patterns",
 					],
-					hint: "Run cli-style gallery --help to see the gallery options.",
+					hint: "Run cli-style <command> --help to see a command's arguments and options.",
 					warnings: [],
 				},
 			});
 		},
 	);
+});
+
+describe("Command help", () => {
+	test.each(commandHelpCases)("Shows $command help as text", ({ command, usageArgs, example }) => {
+		const result = runCli([command, "--help"]);
+
+		expect(result).toEqual({
+			exitCode: 0,
+			stderr: "",
+			stdout: expect.stringContaining(`\ncli-style ${command}\n`),
+		});
+		expect(result.stdout).toContain(`% cli-style ${command}${usageArgs} [options]`);
+		expect(result.stdout).toContain(`% ${example}`);
+	});
+
+	test.each(commandHelpCases)(
+		"Shows $command help as one JSON line",
+		({ command, usageArgs, example, sections }) => {
+			const result = runCli([command, "--help", "--json"]);
+
+			expect(result).toEqual({ exitCode: 0, stderr: "", stdout: expect.any(String) });
+			expect(readJsonLine(result.stdout)).toEqual({
+				ok: true,
+				data: expect.objectContaining({
+					title: `cli-style ${command}`,
+					tagline: expect.any(String),
+					usage: `cli-style ${command}${usageArgs} [options]`,
+					sections: sections.map(({ heading, rows }) => ({
+						heading,
+						rows: rows.map((row) => expect.objectContaining(row)),
+					})),
+					examples: expect.arrayContaining([example]),
+					warnings: [],
+				}),
+			});
+		},
+	);
+
+	test("Honours JSON mode before the command name", () => {
+		const result = runCli(["--json", "render", "--help"]);
+
+		expect(result).toEqual({ exitCode: 0, stderr: "", stdout: expect.any(String) });
+		expect(readJsonLine(result.stdout)).toMatchObject({
+			ok: true,
+			data: { title: "cli-style render", warnings: [] },
+		});
+	});
+
+	test.each([
+		{ args: ["render", "missing-renderer", "-h"], title: "render" },
+		{ args: ["gallery", "--help", "--fixture"], title: "gallery" },
+	])("Shows $title help before checking arguments", ({ args, title }) => {
+		expect(runCli(args)).toEqual({
+			exitCode: 0,
+			stderr: "",
+			stdout: expect.stringContaining(`\ncli-style ${title}\n`),
+		});
+	});
+
+	test("Leaves help after the end-of-options separator to the command", () => {
+		expect(runCli(["gallery", "--", "--help"])).toEqual({
+			exitCode: 1,
+			stderr: "Unknown gallery option: --\n",
+			stdout: "",
+		});
+	});
+
+	test("Shows render help while standard input is still open", async () => {
+		// execFile leaves its input pipe open, so a read from stdin would hit the timeout.
+		const { stderr, stdout } = await promisify(execFile)(
+			process.execPath,
+			[join(projectRoot, "bin/cli-style.js"), "render", "status", "--help"],
+			{ cwd: projectRoot, env: terminalEnv, killSignal: "SIGKILL", timeout: 2_000 },
+		);
+
+		// execFile rejects on a non-zero exit or on timeout.
+		expect({ stderr, stdout }).toEqual({
+			stderr: "",
+			stdout: expect.stringContaining("\ncli-style render\n"),
+		});
+	});
+
+	test("Runs the render example copied from help", () => {
+		// Ask the shell to resolve the package's executable by the name shown in help.
+		const path = [join(projectRoot, "bin"), dirname(process.execPath), process.env.PATH].join(
+			delimiter,
+		);
+
+		const result = spawnSync("sh", ["-c", renderExample], {
+			cwd: projectRoot,
+			encoding: "utf8",
+			env: { ...terminalEnv, PATH: path },
+			killSignal: "SIGKILL",
+			stdio: ["ignore", "pipe", "pipe"],
+			timeout: 2_000,
+		});
+
+		expect(result.error).toBeUndefined();
+		expect({ exitCode: result.status, stderr: result.stderr, stdout: result.stdout }).toEqual({
+			exitCode: 0,
+			stderr: "",
+			stdout: expect.stringContaining("Build passed"),
+		});
+		expect(result.stdout).toContain("184 tests");
+	});
 });
 
 describe("Root usage errors", () => {

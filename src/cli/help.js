@@ -1,3 +1,5 @@
+import { profiles } from "../profiles/profiles.js";
+
 // The command names and descriptions shown to newcomers.
 const commandRows = [
 	{ term: "list", description: "List the available renderers." },
@@ -10,8 +12,45 @@ const commandRows = [
 // Suggest only commands that root help lists.
 export const commandNames = commandRows.map(({ term }) => term);
 
+// Format accepted values as alternatives in British English.
+export const choiceFormatter = new Intl.ListFormat("en-GB", { type: "disjunction" });
+
+// The option that opens the current command's help screen.
+export const helpOption = { term: "-h, --help", description: "Show this help." };
+
+// Appearance options available wherever the command renders text.
+const appearanceOptions = [
+	{ term: "--plain", description: "Turn off colour and Unicode symbols." },
+	{ term: "--no-colour", description: "Turn off colour." },
+	{ term: "--no-unicode", description: "Use ASCII symbols." },
+	{
+		term: "--light, --dark",
+		description: "Set the terminal theme.",
+		annotation: "default: detected",
+	},
+];
+
+// List the profiles that render text in their declared order.
+const textProfiles = Object.values(profiles).filter((profile) => profile !== profiles.JSON);
+
+// Render and gallery accept the same presentation options.
+export const textOutputHelpOptions = [
+	{
+		term: "--profile <name>",
+		description: `Choose the output style: ${choiceFormatter.format(textProfiles)}.`,
+		annotation: "default: human, or ci when CI is set",
+	},
+	{
+		term: "--width <columns>",
+		description: "Set the output width.",
+		annotation: "default: terminal width, or 80",
+	},
+	...appearanceOptions,
+	helpOption,
+];
+
 // Text and JSON help share the same wording and order.
-const helpData = {
+const rootHelp = {
 	title: "cli-style",
 	tagline: "Shared terminal output styles for local tools and package commands.",
 	usage: "cli-style <command> [options]",
@@ -21,34 +60,29 @@ const helpData = {
 			heading: "Options",
 			rows: [
 				{ term: "--json", description: "Print help, lists and errors as JSON." },
-				{ term: "--plain", description: "Turn off colour and Unicode symbols." },
-				{ term: "--no-colour", description: "Turn off colour." },
-				{ term: "--no-unicode", description: "Use ASCII symbols." },
-				{
-					term: "--light, --dark",
-					description: "Set the terminal theme.",
-					annotation: "default: detected",
-				},
-				{ term: "-h, --help", description: "Show this help." },
+				...appearanceOptions,
+				helpOption,
 			],
 		},
 	],
 	examples: ["cli-style list", "cli-style describe status", "cli-style gallery --section patterns"],
-	hint: "Run cli-style gallery --help to see the gallery options.",
+	hint: "Run cli-style <command> --help to see a command's arguments and options.",
 };
 
 /**
- * Build root help in the format selected by the caller.
+ * Build help in the format selected for standard output.
  *
  * @param  {import("../create-cli-style.js").CliStyle}  ui
  *     The renderer configured for standard output.
+ * @param  {import("../patterns/help.js").HelpContent}  helpContent
+ *     The selected command's help, or root help when omitted.
  * @returns  {string}
  *     Help text or a JSON success result, before the final newline.
  */
-export function renderHelp(ui) {
+export function renderHelp(ui, helpContent = rootHelp) {
 	if (ui.options.profile === "json") {
-		return JSON.stringify({ ok: true, data: { ...helpData, warnings: [] } });
+		return JSON.stringify({ ok: true, data: { ...helpContent, warnings: [] } });
 	}
 
-	return /** @type {string} */ (ui.help(helpData));
+	return /** @type {string} */ (ui.help(helpContent));
 }

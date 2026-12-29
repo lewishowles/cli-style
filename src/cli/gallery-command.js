@@ -1,8 +1,49 @@
 import { spawnSync } from "node:child_process";
 
 import { galleryFixtures, gallerySections, galleryVariants } from "../gallery/render-gallery.js";
-import { help } from "../patterns/help.js";
 import { isProfile, profiles } from "../profiles/profiles.js";
+import { choiceFormatter, textOutputHelpOptions } from "./help.js";
+
+// Gallery help lists the same variants, sections and fixtures the parser accepts.
+export const galleryHelp = {
+	title: "cli-style gallery",
+	tagline: "Preview every style in this terminal.",
+	usage: "cli-style gallery [variant] [options]",
+	sections: [
+		{
+			heading: "Arguments",
+			rows: [
+				{
+					term: "[variant]",
+					description: `Preview one kind of terminal: ${choiceFormatter.format(galleryVariants)}.`,
+					annotation: "default: current",
+				},
+			],
+		},
+		{
+			heading: "Options",
+			rows: [
+				{
+					term: "--section <name>",
+					description: `Show only ${choiceFormatter.format(gallerySections)}.`,
+					annotation: "default: both",
+				},
+				{
+					term: "--fixture <name>",
+					description: `Show one example: ${galleryFixtures.join(", ")}.`,
+				},
+				{
+					term: "--interactive",
+					description:
+						"Pick a section or example with fzf. Shows the whole gallery if fzf is not installed.",
+				},
+				{ term: "--variants", description: "Show the gallery once for each variant." },
+				...textOutputHelpOptions,
+			],
+		},
+	],
+	examples: ["cli-style gallery --section patterns", "cli-style gallery --fixture help --width 64"],
+};
 
 /**
  * A gallery selection and its optional terminal presentation settings.
@@ -27,14 +68,10 @@ const globalRenderingFlags = new Set([
  *
  * @param  {string[]}  args
  *     Arguments after the gallery command.
- * @returns  {GalleryCommandRequest | {help: true}}
- *     Gallery rendering request, or `{ help: true }` when `--help` or `-h` is present.
+ * @returns  {GalleryCommandRequest}
+ *     Gallery rendering request.
  */
 export function parseGalleryRequest(args = []) {
-	if (args.includes("--help") || args.includes("-h")) {
-		return { help: true };
-	}
-
 	let hasVariant = false;
 
 	/** @type {GalleryCommandRequest} */
@@ -87,58 +124,6 @@ export function parseGalleryRequest(args = []) {
 	validateRequest(request);
 
 	return request;
-}
-
-/**
- * Render help for the gallery command with the active terminal style. Under the JSON
- * profile the help is plain text, because the binary has no JSON form of its help.
- *
- * @param  {import("../create-cli-style.js").CliStyle}  ui
- *     Renderer configured by the binary.
- * @returns  {string}
- *     Gallery command help.
- */
-export function renderGalleryHelp(ui) {
-	const data = {
-		title: "cli-style gallery",
-		tagline: "Review every style under the current terminal capabilities.",
-		usage: "cli-style gallery [variant] [options]",
-		sections: [
-			{
-				heading: "variants",
-				rows: galleryVariants.map((variant) => ({
-					term: variant,
-					description: `Show the ${variant} output style.`,
-				})),
-			},
-			{
-				heading: "options",
-				rows: [
-					{ term: "--section <name>", description: "Show primitives or patterns." },
-					{ term: "--fixture <name>", description: "Show one named pattern fixture." },
-					{ term: "--profile <name>", description: "Render with a text profile." },
-					{ term: "--width <columns>", description: "Render with a fixed terminal width." },
-					{ term: "--light, --dark", description: "Override automatic terminal-theme detection." },
-					{ term: "--variants", description: "Show every capability variant." },
-					{
-						term: "--interactive",
-						description: "Select a section or fixture with fzf when available.",
-					},
-					{ term: "-h, --help", description: "Show this help." },
-				],
-			},
-		],
-		examples: [
-			"cli-style gallery --section patterns",
-			"cli-style gallery --fixture help --width 64",
-		],
-	};
-
-	// ui.help returns its data unchanged under the JSON profile, so render plain text directly.
-	// Both branches use a text profile, so each renderer returns a string.
-	return /** @type {string} */ (
-		ui.options.profile === "json" ? help(data, { ...ui.options, profile: "plain" }) : ui.help(data)
-	);
 }
 
 /**

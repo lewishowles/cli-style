@@ -1,11 +1,11 @@
 // Supported output profiles for terminal rendering.
 export const profiles = /** @type {const} */ ({
-	AGENT: "agent",
-	CI: "ci",
-	DIAGNOSTIC: "diagnostic",
 	HUMAN: "human",
-	JSON: "json",
+	AGENT: "agent",
+	DIAGNOSTIC: "diagnostic",
+	CI: "ci",
 	PLAIN: "plain",
+	JSON: "json",
 });
 
 // Profile names accepted by public APIs and CLI flags, held as plain strings so isProfile

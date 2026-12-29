@@ -13,8 +13,18 @@ const documentedOptions = ["--json", "--plain", "--no-colour", "--no-unicode", "
 // The American spelling is also accepted before the command.
 const sharedOptions = [...documentedOptions, "--no-color"];
 
-// Help at the root has no command module to load.
+// Both the root and the commands accept these help flags.
 const helpOptions = ["-h", "--help"];
+
+/**
+ * A command's help and its normal entry point.
+ *
+ * @typedef {object} CliCommand
+ * @property {import("../src/patterns/help.js").HelpContent} help
+ *     The command's usage, options and examples.
+ * @property {(args: string[], ui: import("../src/create-cli-style.js").CliStyle) => string|Promise<string>} run
+ *     The command to call when the user has asked it to do work.
+ */
 
 process.exitCode = await run(process.argv.slice(2));
 
@@ -65,17 +75,30 @@ async function run(args) {
 		commandArgs.push("--json");
 	}
 
-	let renderCommand;
+	// Only arguments before the command's separator can open its help.
+	const commandSeparator = commandArgs.indexOf("--");
+
+	const commandOptions =
+		commandSeparator === -1 ? commandArgs : commandArgs.slice(0, commandSeparator);
+
+	// Load the selected command so its help and normal output share the same import error handling.
+	let selectedCommand;
 
 	try {
-		renderCommand = await loadCommand(command);
+		selectedCommand = await loadCommand(command);
 	} catch (error) {
 		return showError(commandLoadError(command), styleArgs, error);
 	}
 
+	if (commandOptions.some((argument) => helpOptions.includes(argument))) {
+		console.log(renderHelp(ui, selectedCommand.help));
+
+		return 0;
+	}
+
 	// The existing command parsers and renderers report their own errors as plain text.
 	try {
-		console.log(await renderCommand(commandArgs, ui));
+		console.log(await selectedCommand.run(commandArgs, ui));
 
 		return 0;
 	} catch (error) {
@@ -115,48 +138,54 @@ function showUnknownArgument(args, argumentIndex, styleArgs, isLiteral) {
  *
  * @param  {string}  command
  *     A command name listed in root help.
- * @returns  {Promise<(args: string[], ui: import("../src/create-cli-style.js").CliStyle) => string|Promise<string>>}
- *     The command to call once its imports have loaded.
+ * @returns  {Promise<CliCommand>}
+ *     The selected command's help and normal entry point.
  */
 async function loadCommand(command) {
 	switch (command) {
 		case "adapter-path": {
-			const { parseAdapterPathRequest, renderAdapterPath } =
+			const { adapterPathHelp, parseAdapterPathRequest, renderAdapterPath } =
 				await import("../src/cli/adapter-path-command.js");
 
-			return (args) => renderAdapterPath(parseAdapterPathRequest(args));
+			return {
+				help: adapterPathHelp,
+				run: (args) => renderAdapterPath(parseAdapterPathRequest(args)),
+			};
 		}
 		case "gallery": {
-			const { parseGalleryRequest, renderGalleryHelp, selectInteractiveGalleryRequest } =
+			const { galleryHelp, parseGalleryRequest, selectInteractiveGalleryRequest } =
 				await import("../src/cli/gallery-command.js");
 
 			const { renderGallery } = await import("../src/gallery/render-gallery.js");
 
-			return (args, ui) => {
-				const request = parseGalleryRequest(args);
-
-				if (request.help) {
-					return renderGalleryHelp(ui);
-				}
-
-				return renderGallery(ui.options, selectInteractiveGalleryRequest(request));
+			return {
+				help: galleryHelp,
+				run: (args, ui) =>
+					renderGallery(ui.options, selectInteractiveGalleryRequest(parseGalleryRequest(args))),
 			};
 		}
 		case "list":
 		case "describe": {
-			const { parseCatalogueRequest, renderCatalogue } =
+			const { catalogueHelp, parseCatalogueRequest, renderCatalogue } =
 				await import("../src/cli/catalogue-command.js");
 
-			return (args, ui) => renderCatalogue(parseCatalogueRequest(command, args), ui.options);
+			return {
+				help: catalogueHelp[command],
+				run: (args, ui) => renderCatalogue(parseCatalogueRequest(command, args), ui.options),
+			};
 		}
 		case "render": {
-			const { parseRenderRequest, renderJsonInput } = await import("../src/cli/render-command.js");
+			const { parseRenderRequest, renderCommandHelp, renderJsonInput } =
+				await import("../src/cli/render-command.js");
 
-			return async (args, ui) => {
-				const request = parseRenderRequest(args);
-				const input = await readStdin();
+			return {
+				help: renderCommandHelp,
+				async run(args, ui) {
+					const request = parseRenderRequest(args);
+					const input = await readStdin();
 
-				return renderJsonInput(input, request, ui.options);
+					return renderJsonInput(input, request, ui.options);
+				},
 			};
 		}
 	}

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { choiceFormatter, helpOption } from "./help.js";
 
 /**
  * The adapter the command was asked for, after its arguments are checked.
@@ -27,6 +28,27 @@ const adapterPaths = {
 
 // Adapter names accepted by the adapter-path command.
 export const adapterNames = Object.keys(adapterPaths);
+
+// Adapter help lists the installed integrations by the names the command accepts.
+export const adapterPathHelp = {
+	title: "cli-style adapter-path",
+	tagline: "Print the path to the Bash, Python or Swift adapter.",
+	usage: "cli-style adapter-path <adapter> [options]",
+	sections: [
+		{
+			heading: "Arguments",
+			rows: [
+				{
+					term: "<adapter>",
+					description: `The adapter to find: ${choiceFormatter.format(adapterNames)}.`,
+					annotation: "required",
+				},
+			],
+		},
+		{ heading: "Options", rows: [helpOption] },
+	],
+	examples: ['source "$(cli-style adapter-path bash)"', "cli-style adapter-path swift"],
+};
 
 /**
  * Parse adapter-path command arguments.

@@ -1,4 +1,45 @@
 import { getRendererMetadata, rendererCatalogue } from "../catalogue/renderer-catalogue.js";
+import { helpOption } from "./help.js";
+
+// Discovery help shows how to find a renderer name and inspect its fields.
+export const catalogueHelp = {
+	list: {
+		title: "cli-style list",
+		tagline: "List the available renderers.",
+		usage: "cli-style list [options]",
+		sections: [
+			{
+				heading: "Options",
+				rows: [{ term: "--json", description: "Print the list as JSON." }, helpOption],
+			},
+		],
+		examples: ["cli-style list", "cli-style list --json"],
+		hint: "Run cli-style describe <renderer> to see the fields a renderer accepts.",
+	},
+	describe: {
+		title: "cli-style describe",
+		tagline: "Show the input fields for one renderer.",
+		usage: "cli-style describe <renderer> [options]",
+		sections: [
+			{
+				heading: "Arguments",
+				rows: [
+					{
+						term: "<renderer>",
+						description: "A name from cli-style list.",
+						annotation: "required",
+					},
+				],
+			},
+			{
+				heading: "Options",
+				rows: [{ term: "--json", description: "Print the details as JSON." }, helpOption],
+			},
+		],
+		examples: ["cli-style describe status", "cli-style describe progress-bar --json"],
+		hint: "Run cli-style list to see every renderer name.",
+	},
+};
 
 /**
  * A list request, or a description request with its validated renderer name.

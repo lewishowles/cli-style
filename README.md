@@ -142,7 +142,7 @@ ui.print(
 );
 ```
 
-The renderer capitalises section headings, starts every description in a section at the same column, and wraps the tagline, descriptions and hint to the terminal width. When that column would be narrower than 20 characters, each description moves onto its own line under its term. A row can also take an `annotation`, shown dimmed after its description. Usage and example lines start with a `%` prompt, dim their `<value>` and `[optional]` parts, and never wrap, so they can be copied whole. The `json` profile returns the input data unchanged. `cli-style --help` and `cli-style gallery --help` use the same layout; `cli-style gallery --fixture help --variants` shows it under each gallery variant.
+The renderer capitalises section headings, starts every description in a section at the same column, and wraps the tagline, descriptions and hint to the terminal width. When that column would be narrower than 20 characters, each description moves onto its own line under its term. A row can also take an `annotation`, shown dimmed after its description. Usage and example lines start with a `%` prompt, dim their `<value>` and `[optional]` parts, and never wrap, so they can be copied whole. The `json` profile returns the input data unchanged. `cli-style --help` and every command's `--help` use the same layout. Run `cli-style gallery --fixture help --variants` to see it under each gallery variant.
 
 For `render` commands, width follows this priority: JSON payload `width`, `--width`,
 `stdout.columns`, positive `COLUMNS`, then `80`, so piped output stays within the caller's requested
@@ -761,16 +761,18 @@ Use `createCliStyle()` to resolve these options from `argv`, `env`, `stdout`, CI
 
 ### CLI and Bash flags
 
-| Flag                         | Purpose                                |
-| ---------------------------- | -------------------------------------- |
-| `--profile <name>`           | Render with a named profile.           |
-| `--light` / `--dark`         | Override automatic terminal theme.     |
-| `--plain`                    | Disable colour and Unicode decoration. |
-| `--no-colour` / `--no-color` | Disable ANSI colour.                   |
-| `--no-unicode`               | Use ASCII symbols.                     |
-| `--width <columns>`          | Override detected output width.        |
+Run `cli-style render --help` for the options shared by the Bash rendering functions. Three functions also accept their own options.
 
-`cli-style render` rejects `--json`. JSON profile behaviour is for library calls and machine-readable commands.
+| Function            | Option             | Purpose                                   |
+| ------------------- | ------------------ | ----------------------------------------- |
+| `cli_style_row`     | `--label-width`    | Set the label column width.               |
+| `cli_style_row`     | `--label-colour`   | Set the label colour.                     |
+| `cli_style_row`     | `--value-colour`   | Set the value colour.                     |
+| `cli_style_row`     | `--separator`      | Set the text between the label and value. |
+| `cli_style_span`    | `--weight`         | Set the weight of the span text.          |
+| `cli_style_divider` | `--divider-width`  | Set the divider width in columns.         |
+| `cli_style_divider` | `--divider-colour` | Set the divider line colour.              |
+| `cli_style_divider` | `--label-colour`   | Set the divider label colour.             |
 
 ### Python options
 
@@ -832,37 +834,9 @@ The `muted` tone uses the same quiet style as the `ui.text` roles, including row
 
 Muted status, labelled-line and empty-state prefixes use normal weight. Muted spans also use normal weight unless you pass an explicit `weight`. Neutral chips use grey text 248 on fill 236 in the dark theme and text 240 on fill 254 in the light theme. Auto-theme chips remain plain `[label]` text.
 
-## Gallery
+## Command help
 
-## Renderer discovery
-
-List the available renderers or inspect one renderer before constructing a JSON payload:
-
-```bash
-cli-style list
-cli-style list --json
-cli-style describe progress-bar
-cli-style describe progress-bar --json
-```
-
-`describe` includes the JavaScript API name, main input fields, and a focused gallery command when one is available.
-
-Use the gallery to review current renderer output:
-
-```bash
-cli-style gallery
-cli-style gallery no-colour
-cli-style gallery --section primitives
-cli-style gallery --section patterns
-cli-style gallery --fixture audit-finding
-cli-style gallery --profile agent
-cli-style gallery --width 64
-cli-style gallery --variants
-cli-style gallery --light --section primitives
-cli-style gallery --dark --section primitives
-```
-
-Use `--interactive` to select a section or fixture with `fzf` when it is installed.
+Run `cli-style --help` to see the available commands, and `cli-style <command> --help` to see a command's arguments, options and examples.
 
 ## Generated adapter wrappers
 
