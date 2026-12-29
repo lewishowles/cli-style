@@ -100,6 +100,43 @@ describe("renderJsonInput", () => {
 		expect(output).toContain("• Add adapters");
 	});
 
+	test("Renders help from caller JSON at the requested width", () => {
+		// A term that pushes its description onto a separate line at 24 columns.
+		const content = {
+			title: "project-tool",
+			usage: "project-tool [options]",
+			sections: [
+				{ heading: "options", rows: [{ term: "--quiet", description: "Hide progress." }] },
+			],
+			examples: "project-tool --quiet",
+		};
+
+		// The CLI width takes precedence over the detected width.
+		const output = renderJsonInput(
+			JSON.stringify(content),
+			parseRenderRequest(["help", "--width", "24"]),
+			{ colour: false, width: 80 },
+		);
+
+		expect(output).toBe(
+			[
+				"",
+				"project-tool",
+				"",
+				"Usage",
+				"  % project-tool [options]",
+				"",
+				"Options",
+				"  --quiet",
+				"    Hide progress.",
+				"",
+				"Examples",
+				"  % project-tool --quiet",
+				"",
+			].join("\n"),
+		);
+	});
+
 	test("Uses the panel width from caller JSON without a CLI width", () => {
 		const output = renderJsonInput(
 			JSON.stringify({

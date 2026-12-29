@@ -274,6 +274,37 @@ extension CliStyle {
 	}
 
 	/**
+	 * Return help output from the cli-style binary; `options` sets the profile, width, and binary.
+	 */
+	public static func help(
+		title: String? = nil,
+		tagline: String? = nil,
+		usage: [String]? = nil,
+		sections: [[String: Any]]? = nil,
+		examples: [String]? = nil,
+		hint: String? = nil,
+		options: CliStyleOptions = .init()
+	) throws -> String {
+		var data: [String: Any] = [
+			"usage": usage ?? [],
+			"sections": sections ?? [],
+			"examples": examples ?? [],
+		]
+
+		if let title = title {
+			data["title"] = title
+		}
+		if let tagline = tagline {
+			data["tagline"] = tagline
+		}
+		if let hint = hint {
+			data["hint"] = hint
+		}
+
+		return try render("help", data: data, options: options)
+	}
+
+	/**
 	 * Return hint output from the cli-style binary; `options` sets the profile, width, and binary.
 	 */
 	public static func hint(

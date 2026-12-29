@@ -115,7 +115,8 @@ def render(
 		message = result.stderr.strip() or f"cli-style render failed with exit code {result.returncode}"
 		raise CliStyleRenderError(message)
 
-	return result.stdout.rstrip("\n")
+	# Remove the command's newline and preserve any newlines from the renderer.
+	return result.stdout.removesuffix("\n")
 
 
 def resolve_binary(binary: str) -> str:

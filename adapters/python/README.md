@@ -34,7 +34,9 @@ print(row_group(
 ))
 ```
 
-Each row has `label`, `value`, and an optional `result`. It can override the group defaults with `label_colour`, `value_colour`, `separator`, `wrap`, or `wrap_width`. The JavaScript spellings, such as `labelColour` and `wrapWidth`, also work in row dictionaries. Callers add any blank lines around rendered blocks. Python `render()` removes trailing newlines from rendered strings.
+Each row has `label`, `value`, and an optional `result`. It can override the group defaults with `label_colour`, `value_colour`, `separator`, `wrap`, or `wrap_width`. The JavaScript spellings, such as `labelColour` and `wrapWidth`, also work in row dictionaries.
+
+Use `help()` to show a command's help screen, with its usage, options and examples. It needs a `cli-style` command newer than 0.20.0. The help screen already has a blank line above and below it. Add any blank lines you need around other rendered blocks.
 
 ## More information
 

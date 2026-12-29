@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Added `cli-style render help`, which shows a help screen from JSON content, with `cli_style.help(...)` in Python and `CliStyle.help(...)` in Swift. Both helpers need a `cli-style` command newer than 0.20.0. `ui.text` and `accent` remain JavaScript only.
+
+### Changed
+
+- The Python and Swift adapters now remove only the newline the command adds. Both keep trailing newlines in rendered text, and Swift also keeps leading newlines.
+
 ## 0.20.0 - 2026-11-30
 
 ### Breaking changes

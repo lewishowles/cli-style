@@ -172,6 +172,7 @@ describe("Catalogue commands", () => {
 			["divider", ["label", "dividerWidth", "character", "dividerColour", "labelColour"]],
 			["empty-state", ["title", "detail"]],
 			["error-block", ["title", "lines"]],
+			["help", ["title", "tagline", "usage", "sections", "examples", "hint"]],
 			["hint", ["message"]],
 			["labelled-line", ["label", "message", "icon", "tone", "wrap", "wrapWidth"]],
 			["next-step-block", ["next", "reason", "title", "commands", "alternatives"]],

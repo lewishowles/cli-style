@@ -175,8 +175,9 @@ public enum CliStyle {
 			throw CliStyleError.renderFailed(message)
 		}
 
-		let stdoutText = String(data: stdoutData, encoding: .utf8) ?? ""
-		return stdoutText.trimmingCharacters(in: .newlines)
+		// Remove the command's newline and preserve any newlines from the renderer.
+		let renderedData = stdoutData.last == 0x0A ? stdoutData.dropLast() : stdoutData
+		return String(data: renderedData, encoding: .utf8) ?? ""
 	}
 
 	/**

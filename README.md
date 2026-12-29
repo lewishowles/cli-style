@@ -78,7 +78,7 @@ The package contains `bin/cli-style` and `adapters/`.
 
 All renderers return text. JavaScript imports functions directly. CLI, Bash, Python, and Swift integrations pass JSON-compatible data to a named renderer.
 
-Callers add any blank lines around rendered blocks. Renderers return strings without a trailing newline, and the CLI ends its output with one newline.
+The help screen starts and ends with a blank line. Other renderers return strings without a trailing newline, and callers add any blank lines they need around those blocks. The CLI adds one newline to the rendered text.
 
 ### JavaScript
 
@@ -144,9 +144,9 @@ ui.print(
 
 The renderer capitalises section headings, starts every description in a section at the same column, and wraps the tagline, descriptions and hint to the terminal width. When that column would be narrower than 20 characters, each description moves onto its own line under its term. A row can also take an `annotation`, shown dimmed after its description. Usage and example lines start with a `%` prompt, dim their `<value>` and `[optional]` parts, and never wrap, so they can be copied whole. The `json` profile returns the input data unchanged. `cli-style --help` and every command's `--help` use the same layout. Run `cli-style gallery --fixture help --variants` to see it under each gallery variant.
 
-For `render` commands, width follows this priority: JSON payload `width`, `--width`,
-`stdout.columns`, positive `COLUMNS`, then `80`, so piped output stays within the caller's requested
-size when the payload supplies a width.
+Pass the same content to `cli-style render help` as JSON on stdin, or use `cli_style.help(...)` in Python and `CliStyle.help(...)` in Swift. The `render help` command and both help functions need a `cli-style` command newer than 0.20.0. `ui.text` and the `accent` option are available only in JavaScript.
+
+For renderers that accept a `width` field, the width in the JSON payload takes priority. Otherwise, `cli-style render` uses the first available value from `--width`, `stdout.columns`, a positive `COLUMNS`, and the default of `80`, in that order.
 
 ### CLI render
 
@@ -238,6 +238,29 @@ print(divider("Project setup", **kwargs))
 
 Convenience functions build the renderer payload internally, so callers pass plain Python strings without hand-building JSON.
 
+Use `help()` to build a command's help screen. Add an `annotation` to an option row to show its default value after the description.
+
+```python
+from cli_style import help
+
+print(help(
+	title="project-tool",
+	usage=["project-tool check <path> [options]"],
+	sections=[
+		{
+			"heading": "options",
+			"rows": [
+				{
+					"term": "--format <name>",
+					"description": "Choose the report format.",
+					"annotation": "(default: text)",
+				},
+			],
+		},
+	],
+))
+```
+
 Pass `binary=` when `cli-style` is not on `PATH`. The generic `render()` helper remains for aggregate patterns or multi-item fields:
 
 ```python
@@ -321,6 +344,7 @@ Renderer names are stable for `cli-style render`, `cli_style_render`, and Python
 | `bullet-list`         | `bulletList(items, options)`          | Use `cli_style_render`               | `bullet_list(items)`               | Use `CliStyle.render`                  | Wrapped flat or nested bullet items.                            |
 | `span`                | `span(value, tone, options)`          | `cli_style_span value [tone]`        | `span(value, tone)`                | `CliStyle.span(value, tone)`           | Inline colour or weight for a word, command, file, or value.    |
 | `hint`                | `hint(message, options)`              | `cli_style_hint message`             | `hint(message)`                    | `CliStyle.hint(message)`               | Informational hint line.                                        |
+| `help`                | `help(data, options)`                 | Use `cli_style_render`               | `help(...)`                        | `CliStyle.help(...)`                   | Command help with usage, options and examples.                  |
 | `divider`             | `divider(options)`                    | `cli_style_divider label`            | `divider(label)`                   | `CliStyle.divider(label)`              | Section divider with an optional label.                         |
 | `command-result`      | `commandResult(options)`              | `cli_style_command_result ...`       | `command_result(...)`              | `CliStyle.commandResult(...)`          | Command execution outcome with exit code and duration.          |
 | `audit-finding`       | `auditFinding(options)`               | `cli_style_audit_finding ...`        | `audit_finding(...)`               | `CliStyle.auditFinding(...)`           | Structured audit finding with evidence and recommendation.      |
