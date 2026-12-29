@@ -875,7 +875,7 @@ A JSON success has `ok: true` and a `data` object with `warnings` (an empty arra
 
 Each renderer record has a `name`, a `category` of `primitive` or `pattern`, and an `api` giving the JavaScript method. `fixture` is the name to pass to `cli-style gallery --fixture` to show that renderer's example on its own. It is omitted when the renderer has no such example.
 
-`fields` lists the accepted input names in the same order as `params`. Each entry in `params` adds `type`, `required` and `default` to the field's `name`. Use `type` as a description of the expected input and validate input separately. A `null` default means the parameter has no fixed default, whether it is required or optional.
+`fields` lists the accepted input names in the same order as `params`. Each entry in `params` adds `type`, `required` and `default` to the field's `name`. Use `type` as a description of the expected input and validate input separately. When `required` is `true`, `cli-style render` refuses input without that field and the published `default` is `null`. A `null` default means the parameter has no fixed default for CLI input, whether it is required or optional.
 
 A failure has `ok: false` and an `error` object. Branch on the stable `error.code` and use `error.message` as a human-readable explanation whose wording may change. Unexpected failures also write a stack trace to standard error.
 

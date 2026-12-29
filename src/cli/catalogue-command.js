@@ -1,4 +1,5 @@
 import {
+	getRenderRequiredFields,
 	getRendererMetadata,
 	rendererCatalogue,
 	rendererNames,
@@ -148,7 +149,8 @@ export function renderCatalogue(request, options = {}) {
 }
 
 /**
- * Select the renderer fields published for scripts. The catalogue also serves adapter generation.
+ * Select the renderer fields published for scripts and set `required` and `default`
+ * to reflect the fields that `cli-style render` requires.
  *
  * @param  {(typeof rendererCatalogue)[number]}  renderer
  *     Metadata for one renderer.
@@ -156,18 +158,26 @@ export function renderCatalogue(request, options = {}) {
  *     The published renderer record with its input fields, parameter details and any gallery fixture.
  */
 function publicRendererMetadata(renderer) {
+	// The published metadata describes which fields a render request must supply.
+	const requiredFields = getRenderRequiredFields(renderer.name);
+
 	return {
 		name: renderer.name,
 		category: renderer.category,
 		api: renderer.api,
 		fields: renderer.fields,
 		fixture: renderer.fixture,
-		params: renderer.params.map(({ default: defaultValue, name, required, type }) => ({
-			name,
-			type,
-			required,
-			default: defaultValue,
-		})),
+		params: renderer.params.map(({ default: defaultValue, name, type }) => {
+			// Publish null for a field that render needs, because a default would suggest the field can be left out.
+			const mustSupply = requiredFields.includes(name);
+
+			return {
+				name,
+				type,
+				required: mustSupply,
+				default: mustSupply ? null : defaultValue,
+			};
+		}),
 	};
 }
 
@@ -180,17 +190,28 @@ function publicRendererMetadata(renderer) {
  *     Human-readable renderer description.
  */
 function renderDescription(renderer) {
+	// These are the fields named on the Required line.
+	const requiredFields = getRenderRequiredFields(renderer.name);
+
 	const gallery =
 		renderer.fixture === undefined
 			? "No focused fixture."
 			: `cli-style gallery --fixture ${renderer.fixture}`;
 
-	return [
+	// These lines appear for every renderer. The Required line appears only when render needs a field.
+	const lines = [
 		"",
 		renderer.name,
 		`Category: ${renderer.category}`,
 		`JavaScript: ${renderer.api}`,
 		`Fields: ${renderer.fields.join(", ")}`,
-		`Gallery: ${gallery}`,
-	].join("\n");
+	];
+
+	if (requiredFields.length > 0) {
+		lines.push(`Required: ${requiredFields.join(", ")}`);
+	}
+
+	lines.push(`Gallery: ${gallery}`);
+
+	return lines.join("\n");
 }

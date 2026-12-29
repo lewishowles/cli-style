@@ -6,7 +6,11 @@ import {
 	rendererNames,
 } from "../../src/catalogue/renderer-catalogue.js";
 import { parseCatalogueRequest, renderCatalogue } from "../../src/cli/catalogue-command.js";
-import { rendererNames as renderCommandNames } from "../../src/cli/render-command.js";
+import {
+	parseRenderRequest,
+	rendererNames as renderCommandNames,
+	renderJsonInput,
+} from "../../src/cli/render-command.js";
 
 describe("Catalogue commands", () => {
 	test("Lists primitives and patterns", () => {
@@ -22,8 +26,18 @@ describe("Catalogue commands", () => {
 		const output = renderCatalogue(parseCatalogueRequest("describe", ["task-summary"]));
 
 		expect(output).toContain("JavaScript: taskSummary");
-		expect(output).toContain("Fields: result, task");
+		expect(output).toContain(
+			"Fields: result, task, title, summary, completed, remaining\nRequired: result, task\n",
+		);
+
 		expect(output).toContain("cli-style gallery --fixture task-summary");
+	});
+
+	test("Omits the required line when every field is optional", () => {
+		const output = renderCatalogue(parseCatalogueRequest("describe", ["progress-bar"]));
+
+		expect(output).toContain("Fields: max, value, barWidth, tone\nGallery: ");
+		expect(output).not.toContain("Required:");
 	});
 
 	test("Describes typed parameters and derives fields from them", () => {
@@ -224,7 +238,7 @@ describe("Catalogue commands", () => {
 					fields: ["next", "reason", "title", "commands", "alternatives"],
 					fixture: "next-step-block",
 					params: [
-						{ name: "next", type: "string", required: false, default: "" },
+						{ name: "next", type: "string", required: true, default: null },
 						{ name: "reason", type: "string", required: false, default: "" },
 						{ name: "title", type: "string", required: false, default: null },
 						{ name: "commands", type: "string[]", required: false, default: [] },
@@ -235,6 +249,49 @@ describe("Catalogue commands", () => {
 			},
 		});
 	});
+
+	test.each(rendererNames.map((name) => ({ name })))(
+		"Publishes the fields that render requires for $name",
+		({ name }) => {
+			// Compare the published field list with render's response to an empty object.
+			const output = renderCatalogue(parseCatalogueRequest("describe", [name]), {
+				profile: "json",
+			});
+
+			const response =
+				/** @type {{data: {renderer: {params: {name: string, required: boolean}[]}}}} */ (
+					JSON.parse(output)
+				);
+
+			const requiredFields = response.data.renderer.params
+				.filter((param) => param.required)
+				.map((param) => param.name);
+
+			const renderRequest = parseRenderRequest([name]);
+
+			if (requiredFields.length === 0) {
+				expect(renderJsonInput("{}", renderRequest)).toEqual(expect.any(String));
+
+				return;
+			}
+
+			// Match the singular or plural error and the full list of missing fields.
+			const fieldLabel = requiredFields.length === 1 ? "a required field" : "required fields";
+
+			try {
+				renderJsonInput("{}", renderRequest);
+			} catch (error) {
+				expect(error).toMatchObject({
+					code: "RENDER_INPUT_INVALID",
+					message: `The ${name} renderer is missing ${fieldLabel}: ${requiredFields.join(", ")}.`,
+				});
+
+				return;
+			}
+
+			throw new Error(`Expected render to refuse empty input for ${name}`);
+		},
+	);
 
 	test.each([
 		{ args: [], code: "MISSING_RENDERER", message: "Choose a renderer name." },

@@ -453,7 +453,7 @@ test("Lists renderers in one JSON success result", () => {
 		fields: ["next", "reason", "title", "commands", "alternatives"],
 		fixture: "next-step-block",
 		params: [
-			{ name: "next", type: "string", required: false, default: "" },
+			{ name: "next", type: "string", required: true, default: null },
 			{ name: "reason", type: "string", required: false, default: "" },
 			{ name: "title", type: "string", required: false, default: null },
 			{ name: "commands", type: "string[]", required: false, default: [] },
@@ -472,6 +472,7 @@ test("Describes a renderer after a blank line and accepts the no-color alias", (
 			"Category: primitive",
 			"JavaScript: status",
 			"Fields: type, label, detail",
+			"Required: type",
 			"Gallery: No focused fixture.",
 			"",
 		].join("\n"),
@@ -491,7 +492,7 @@ test("Describes a renderer in one JSON success result", () => {
 				api: "status",
 				fields: ["type", "label", "detail"],
 				params: [
-					{ name: "type", type: "string", required: false, default: "unknown" },
+					{ name: "type", type: "string", required: true, default: null },
 					{ name: "label", type: "string", required: false, default: "" },
 					{ name: "detail", type: "string", required: false, default: "" },
 				],

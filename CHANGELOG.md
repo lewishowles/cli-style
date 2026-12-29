@@ -4,7 +4,7 @@
 
 ### Breaking changes
 
-- BREAKING: `cli-style list --json` and `cli-style describe --json` now return one JSON line with results in `data.renderers` and `data.renderer`, respectively. The renderer records omit `purpose` and the adapter wrapper notes (`adapterRequired`, `adapterOmit`, `languageNames`, `singular`).
+- BREAKING: `cli-style list --json` and `cli-style describe --json` now return one JSON line with results in `data.renderers` and `data.renderer`, respectively. The renderer records omit `purpose` and the adapter wrapper notes (`adapterRequired`, `adapterOmit`, `languageNames`, `singular`). Fields that `cli-style render` needs now have `required: true` and `default: null` in both commands.
 - BREAKING: `cli-style render` now refuses JSON input that lacks a field the renderer needs. It exits with code 65 and names every missing field. Previously, it could print blank or partial output and exit with code 0. The `diff-block` renderer now refuses input without `lines`, including calls from Python's `diff_block()` and Swift's `CliStyle.diffBlock()` that omit `lines`.
 
 ### Added
@@ -14,6 +14,7 @@
 
 ### Changed
 
+- `cli-style describe` lists required fields on a `Required:` line directly after `Fields:` when the renderer needs input fields.
 - Pressing Escape in the gallery picker, or Enter when nothing matches, now shows a cancellation message and exits successfully instead of printing the gallery. Ctrl+C exits with code 130 and prints nothing. The picker is skipped when standard input or standard error is redirected.
 - The Python and Swift adapters now remove only the newline the command adds. Both keep trailing newlines in rendered text, and Swift also keeps leading newlines.
 
