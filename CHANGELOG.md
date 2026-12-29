@@ -1,22 +1,31 @@
 # Changelog
 
-## Unreleased
+## 0.21.0 - 2026-12-29
 
 ### Breaking changes
 
 - BREAKING: `cli-style list --json` and `cli-style describe --json` now return one JSON line with results in `data.renderers` and `data.renderer`, respectively. The renderer records omit `purpose` and the adapter wrapper notes (`adapterRequired`, `adapterOmit`, `languageNames`, `singular`). Fields that `cli-style render` needs now have `required: true` and `default: null` in both commands.
 - BREAKING: `cli-style render` now refuses JSON input that lacks a field the renderer needs. It exits with code 65 and names every missing field. Previously, it could print blank or partial output and exit with code 0. The `diff-block` renderer now refuses input without `lines`, including calls from Python's `diff_block()` and Swift's `CliStyle.diffBlock()` that omit `lines`.
+- BREAKING: `cli-style` now exits with code 64 for mistakes in the command's arguments and 65 for unusable piped input. Both previously exited with code 1. Update scripts that check for exit code 1.
 
 ### Added
 
 - Added `cli-style render help`, which shows a help screen from JSON content, with `cli_style.help(...)` in Python and `CliStyle.help(...)` in Swift. Both helpers need a `cli-style` command newer than 0.20.0. `ui.text` and `accent` remain JavaScript only.
 - Added `cli-style adapter-path --json`, which returns the adapter name and filesystem path in `data.adapter` and `data.path`.
+- Every command now has its own `--help` screen, listing its arguments, options and examples.
+- With `--json`, help and errors are now printed to standard output as JSON. Each error has a stable `error.code` that scripts can check.
 
 ### Changed
 
 - `cli-style describe` lists required fields on a `Required:` line directly after `Fields:` when the renderer needs input fields.
 - Pressing Escape in the gallery picker, or Enter when nothing matches, now shows a cancellation message and exits successfully instead of printing the gallery. Ctrl+C exits with code 130 and prints nothing. The picker is skipped when standard input or standard error is redirected.
 - The Python and Swift adapters now remove only the newline the command adds. Both keep trailing newlines in rendered text, and Swift also keeps leading newlines.
+- Error messages now explain what was wrong and suggest a corrected command when a name or option is mistyped.
+- Running `cli-style` on its own now shows a shorter help screen that points to each command's `--help`.
+
+### Fixed
+
+- Help screens now wrap long taglines and hints in narrow terminals.
 
 ## 0.20.0 - 2026-11-30
 
