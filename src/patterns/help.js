@@ -74,7 +74,9 @@ export function help(data, options = {}) {
 	}
 
 	if (data.tagline) {
-		lines.push(renderTextRole("secondary", data.tagline, options));
+		lines.push(
+			...wrapText(data.tagline, width).map((part) => renderTextRole("secondary", part, options)),
+		);
 	}
 
 	appendCommands(lines, "Usage", data.usage, options);
@@ -86,7 +88,9 @@ export function help(data, options = {}) {
 	appendCommands(lines, "Examples", data.examples, options);
 
 	if (data.hint) {
-		lines.push("", `  ${renderTextRole("hint", data.hint, options)}`);
+		const hintLines = wrapText(data.hint, Math.max(1, width - 2));
+
+		lines.push("", ...hintLines.map((part) => `  ${renderTextRole("hint", part, options)}`));
 	}
 
 	lines.push("");

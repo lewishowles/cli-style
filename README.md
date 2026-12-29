@@ -142,7 +142,7 @@ ui.print(
 );
 ```
 
-The renderer capitalises section headings, starts every description in a section at the same column, and wraps descriptions to the terminal width. When that column would be narrower than 20 characters, each description moves onto its own line under its term. A row can also take an `annotation`, shown dimmed after its description. Usage and example lines start with a `%` prompt, dim their `<value>` and `[optional]` parts, and never wrap, so they can be copied whole. The `json` profile returns the input data unchanged. `cli-style --help` and `cli-style gallery --help` use the same layout; `cli-style gallery --fixture help --variants` shows it under each gallery variant.
+The renderer capitalises section headings, starts every description in a section at the same column, and wraps the tagline, descriptions and hint to the terminal width. When that column would be narrower than 20 characters, each description moves onto its own line under its term. A row can also take an `annotation`, shown dimmed after its description. Usage and example lines start with a `%` prompt, dim their `<value>` and `[optional]` parts, and never wrap, so they can be copied whole. The `json` profile returns the input data unchanged. `cli-style --help` and `cli-style gallery --help` use the same layout; `cli-style gallery --fixture help --variants` shows it under each gallery variant.
 
 For `render` commands, width follows this priority: JSON payload `width`, `--width`,
 `stdout.columns`, positive `COLUMNS`, then `80`, so piped output stays within the caller's requested

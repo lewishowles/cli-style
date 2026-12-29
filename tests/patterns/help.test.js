@@ -92,6 +92,32 @@ describe("Help", () => {
 		expect(lines.every((line) => visibleWidth(line) <= 25)).toBe(true);
 	});
 
+	test("Wraps the tagline and hint to a narrow width, keeping the hint indented", () => {
+		const content = {
+			tagline: "Check and release every package from one place.",
+			hint: "Run project-tool help <command> to see its options.",
+		};
+
+		const output = help(content, { colour: false, width: 24 });
+
+		expect(output).toBe(
+			[
+				"",
+				"Check and release every",
+				"package from one place.",
+				"",
+				"  Run project-tool help",
+				"  <command> to see its",
+				"  options.",
+				"",
+			].join("\n"),
+		);
+
+		const coloured = help(content, { colour: true, profile: "human", width: 24 });
+
+		expect(stripAnsi(coloured)).toBe(output);
+	});
+
 	test("Renders a term with no description", () => {
 		const output = help(
 			{ sections: [{ heading: "options", rows: [{ term: "--quiet" }] }] },
