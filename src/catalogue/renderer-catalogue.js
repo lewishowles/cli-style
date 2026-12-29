@@ -44,6 +44,30 @@ export const renderOptions = [
 	},
 ];
 
+/**
+ * Describe an input accepted by a renderer and how callers supply it.
+ *
+ * @typedef {object} RendererParameter
+ * @property {string} name
+ *     The key used in JSON input.
+ * @property {"string"|"number"|"boolean"|"string[]"|"number[]"|"object"|"object[]"} type
+ *     The value type shown in discovery and used to generate adapter signatures.
+ * @property {boolean} required
+ *     Whether the JavaScript renderer needs a value to produce output.
+ * @property {string|number|boolean|object|null} default
+ *     The default recorded for discovery and adapter generation.
+ * @property {boolean} [adapterRequired]
+ *     Whether adapter signatures and the render command require this field even when the renderer has a default.
+ * @property {boolean} [adapterOmit]
+ *     Whether to leave this field out of generated adapter signatures.
+ * @property {boolean} [renderRequired]
+ *     Whether the render command requires this field although the adapters do not.
+ * @property {{python?: string, swift?: string}} [languageNames]
+ *     Names to use in generated signatures when the JSON key would clash.
+ * @property {string} [singular]
+ *     The adapter argument name when an item is passed to the renderer as a list.
+ */
+
 // Every renderer with typed inputs in CLI name order. rendererCatalogue is built
 // from this list. Types are string, number, boolean, string[], number[], object,
 // or object[]. A parameter is required only when the renderer cannot produce
@@ -55,7 +79,11 @@ export const renderOptions = [
 // takes next, which the Python wrapper calls next_step. Adapter-specific hints
 // record stricter required inputs, singular list inputs (the Python parameter
 // name), or compatibility-only omissions without changing the JavaScript
-// renderer contract.
+// renderer contract. The render command requires parameters marked required,
+// adapterRequired or renderRequired. Only the render command uses renderRequired.
+// Python's diff_block() and Swift's CliStyle.diffBlock() omit lines from the JSON
+// when the caller leaves it out, so the render command refuses those calls.
+/** @type {{api: string, category: string, fixture: string|undefined, name: string, params: RendererParameter[]}[]} */
 const rendererDefinitions = [
 	{
 		name: "agent-transcript",
@@ -142,6 +170,7 @@ const rendererDefinitions = [
 				type: "object[]",
 				required: false,
 				default: [],
+				renderRequired: true,
 			},
 			{
 				name: "barWidth",
@@ -371,6 +400,7 @@ const rendererDefinitions = [
 				type: "object[]",
 				required: false,
 				default: null,
+				renderRequired: true,
 			},
 			{
 				name: "path",
@@ -689,6 +719,7 @@ const rendererDefinitions = [
 				type: "string[]",
 				required: false,
 				default: [],
+				renderRequired: true,
 			},
 			{
 				name: "title",
@@ -830,6 +861,7 @@ const rendererDefinitions = [
 				type: "number[]",
 				required: false,
 				default: [],
+				renderRequired: true,
 			},
 			{
 				name: "width",
@@ -942,6 +974,7 @@ const rendererDefinitions = [
 				type: "string[]",
 				required: false,
 				default: [],
+				renderRequired: true,
 			},
 		],
 		fixture: undefined,
@@ -1031,8 +1064,7 @@ const rendererDefinitions = [
 	},
 ];
 
-// Catalogue entries keep the pre-existing fields list, derived from params, so
-// CLI discovery and render validation are unchanged by the typed descriptors.
+// CLI discovery uses the names of all parameters, including optional ones.
 export const rendererCatalogue = rendererDefinitions.map((renderer) => ({
 	api: renderer.api,
 	category: renderer.category,
@@ -1051,9 +1083,26 @@ export const rendererNames = rendererCatalogue.map((renderer) => renderer.name);
  *
  * @param  {string}  name
  *     Renderer name to look up.
- * @returns  {object|undefined}
+ * @returns  {(typeof rendererCatalogue)[number]|undefined}
  *     Renderer metadata when found.
  */
 export function getRendererMetadata(name) {
 	return rendererCatalogue.find((renderer) => renderer.name === name);
+}
+
+/**
+ * List the fields that JSON input must supply for a renderer, in catalogue order.
+ *
+ * @param  {string}  name
+ *     Renderer name to look up.
+ * @returns  {string[]}
+ *     Required field names, or an empty list if the renderer is unknown.
+ */
+export function getRenderRequiredFields(name) {
+	// The catalogue lists the accepted fields and their defaults for each renderer.
+	const params = getRendererMetadata(name)?.params ?? [];
+
+	return params
+		.filter((param) => param.required || param.adapterRequired || param.renderRequired)
+		.map((param) => param.name);
 }

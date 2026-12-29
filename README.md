@@ -901,7 +901,7 @@ The response structure is stable as the catalogue grows. Scripts should tolerate
 | `UNKNOWN_GALLERY_SECTION`, `UNKNOWN_GALLERY_VARIANT`, `UNKNOWN_GALLERY_FIXTURE` | `64`      | The gallery name is unrecognised.                                                          |
 | `JSON_OUTPUT_UNSUPPORTED`                                                       | `64`      | The command produces styled text on success and supports JSON for help and errors.         |
 | `RENDER_INPUT_REQUIRED`                                                         | `64`      | The command needs a JSON object piped into standard input.                                 |
-| `RENDER_INPUT_INVALID`                                                          | `65`      | Piped input is empty, contains invalid JSON or contains a JSON value other than an object. |
+| `RENDER_INPUT_INVALID`                                                          | `65`      | The JSON input is empty, is invalid, is not an object or lacks a field the renderer needs. |
 | `COMMAND_LOAD_FAILED`                                                           | `1`       | The CLI could not load the selected command.                                               |
 | `COMMAND_FAILED`                                                                | `1`       | The command failed unexpectedly while running.                                             |
 

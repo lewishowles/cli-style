@@ -103,6 +103,8 @@ describe("renderJsonInput", () => {
 			JSON.stringify({
 				completed: ["Added render command"],
 				remaining: ["Add adapters"],
+				result: "success",
+				task: "Add the render command",
 				title: "Task summary",
 			}),
 			parseRenderRequest(["task-summary"]),
@@ -364,6 +366,71 @@ describe("renderJsonInput", () => {
 				"\n",
 			),
 		);
+	});
+
+	test.each([
+		{
+			renderer: "table",
+			input: "{}",
+			message: "The table renderer is missing required fields: columns, rows.",
+		},
+		{
+			renderer: "status",
+			input: '{"tyep":"success"}',
+			message: "The status renderer is missing a required field: type.",
+		},
+		{
+			renderer: "bar-chart",
+			input: "{}",
+			message: "The bar-chart renderer is missing a required field: rows.",
+		},
+		{
+			renderer: "diff-block",
+			input: "{}",
+			message: "The diff-block renderer is missing a required field: lines.",
+		},
+		{
+			renderer: "quote-block",
+			input: "{}",
+			message: "The quote-block renderer is missing a required field: lines.",
+		},
+		{
+			renderer: "sparkline",
+			input: "{}",
+			message: "The sparkline renderer is missing a required field: values.",
+		},
+		{
+			renderer: "step-progress",
+			input: "{}",
+			message: "The step-progress renderer is missing a required field: steps.",
+		},
+	])("Names the missing fields for $renderer with input $input", ({ input, message, renderer }) => {
+		try {
+			renderJsonInput(input, parseRenderRequest([renderer]));
+			throw new Error("Expected rendering to fail");
+		} catch (error) {
+			expect(error).toMatchObject({
+				code: "RENDER_INPUT_INVALID",
+				exitCode: 65,
+				hint: `cli-style describe ${renderer} to see the fields to use.`,
+				message,
+			});
+		}
+	});
+
+	test.each([
+		{ renderer: "span", input: '{"value":""}' },
+		{ renderer: "table", input: '{"columns":[],"rows":[]}' },
+		{ renderer: "table", input: '{"columns":[],"rows":null}' },
+	])(
+		"Renders $renderer when the supplied fields have empty values ($input)",
+		({ input, renderer }) => {
+			expect(renderJsonInput(input, parseRenderRequest([renderer]))).toBe("");
+		},
+	);
+
+	test("Renders a divider from defaults when the JSON object is empty", () => {
+		expect(renderJsonInput("{}", parseRenderRequest(["divider"]))).toBe("-".repeat(40));
 	});
 
 	test.each([

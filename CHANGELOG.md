@@ -5,6 +5,7 @@
 ### Breaking changes
 
 - BREAKING: `cli-style list --json` and `cli-style describe --json` now return one JSON line with results in `data.renderers` and `data.renderer`, respectively. The renderer records omit `purpose` and the adapter wrapper notes (`adapterRequired`, `adapterOmit`, `languageNames`, `singular`).
+- BREAKING: `cli-style render` now refuses JSON input that lacks a field the renderer needs. It exits with code 65 and names every missing field. Previously, it could print blank or partial output and exit with code 0. The `diff-block` renderer now refuses input without `lines`, including calls from Python's `diff_block()` and Swift's `CliStyle.diffBlock()` that omit `lines`.
 
 ### Added
 

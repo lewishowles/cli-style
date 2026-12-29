@@ -1,4 +1,4 @@
-import { rendererNames } from "../catalogue/renderer-catalogue.js";
+import { getRenderRequiredFields, rendererNames } from "../catalogue/renderer-catalogue.js";
 import { agentTranscript } from "../patterns/agent-transcript.js";
 import { auditFinding } from "../patterns/audit-finding.js";
 import { commandResult } from "../patterns/command-result.js";
@@ -66,7 +66,7 @@ export const renderCommandHelp = {
  * @typedef {{renderer: string, width?: number}} RenderRequest
  */
 
-// The renderers the render command calls by name. Each one receives the caller's JSON as parsed, without checking its fields, so its input is typed any.
+// Each renderer receives the parsed JSON once every needed field is present. Field types are not checked, so the input is typed any.
 /** @type {Record<string, (input: Record<string, any>, options: Partial<import("../create-cli-style.js").ResolvedCliStyleOptions>) => string | object>} */
 const renderers = {
 	"agent-transcript": (input, options) => agentTranscript(input, options),
@@ -282,6 +282,9 @@ export function requirePipedInput(request, isTerminal) {
  */
 export function renderJsonInput(json, request, options = {}) {
 	const input = parseJsonObject(json, request.renderer);
+
+	requireRenderFields(input, request.renderer);
+
 	const renderer = renderers[request.renderer];
 
 	// The command parser accepts only text output, so the selected renderer returns text.
@@ -290,6 +293,33 @@ export function renderJsonInput(json, request, options = {}) {
 			...options,
 			width: request.width ?? options.width,
 		})
+	);
+}
+
+/**
+ * Report all required fields that are absent before calling the renderer.
+ *
+ * @param  {object}  input
+ *     Parsed JSON object. A field with an empty value or null counts as present.
+ * @param  {string}  renderer
+ *     The renderer whose fields the input must supply.
+ */
+function requireRenderFields(input, renderer) {
+	// Only keys supplied in the JSON count towards the renderer's requirements.
+	const missingFields = getRenderRequiredFields(renderer).filter(
+		(field) => !Object.hasOwn(input, field),
+	);
+
+	if (missingFields.length === 0) {
+		return;
+	}
+
+	// Match the wording to the number of fields the user needs to add.
+	const fieldLabel = missingFields.length === 1 ? "a required field" : "required fields";
+
+	throw renderInputError(
+		`The ${renderer} renderer is missing ${fieldLabel}: ${missingFields.join(", ")}.`,
+		renderer,
 	);
 }
 
