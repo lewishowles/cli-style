@@ -1,9 +1,17 @@
 import { execFile, spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	cpSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { promisify, stripVTControlCharacters } from "node:util";
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { rendererNames } from "../../src/catalogue/renderer-catalogue.js";
 
@@ -763,20 +771,78 @@ test("Shows render help with terminal input", () => {
 });
 
 describe("Gallery picker", () => {
+	// Both the shared stand-in and the empty search directory live here until the group finishes.
+	let pickerDirectory = "";
+
+	beforeAll(() => {
+		pickerDirectory = mkdtempSync(join(tmpdir(), "cli-style-picker-"));
+		mkdirSync(join(pickerDirectory, "empty"));
+
+		// The CLI finds this file when it looks for fzf.
+		const pickerPath = join(pickerDirectory, "fzf");
+
+		// Require Escape support before producing the response selected by the test.
+		// Only shell built-ins work, because the search path holds nothing but this program.
+		const pickerScript = [
+			"#!/bin/sh",
+			'case " $* " in *" --expect=esc "*) ;; *) exit 2 ;; esac',
+			'case "$CLI_STYLE_TEST_PICKER_RESPONSE" in',
+			"  select) printf '\\nfixture:help\\n' ;;",
+			"  escape) printf 'esc\\nfixture:help\\n' ;;",
+			"  no-match) exit 1 ;;",
+			"  interrupt) exit 130 ;;",
+			"  error) printf 'Picker failed' >&2; exit 2 ;;",
+			"  empty) exit 0 ;;",
+			"  *) printf 'Unknown picker response' >&2; exit 2 ;;",
+			"esac",
+			"",
+		].join("\n");
+
+		writeFileSync(pickerPath, pickerScript, { mode: 0o755 });
+
+		// Give the first launch its own time limit outside the timed tests.
+		const timeout = 3_000;
+
+		const result = spawnSync(pickerPath, ["--expect=esc"], {
+			encoding: "utf8",
+			env: { PATH: pickerDirectory, CLI_STYLE_TEST_PICKER_RESPONSE: "empty" },
+			killSignal: "SIGKILL",
+			timeout,
+		});
+
+		if (result.error) {
+			throw new Error(
+				`Could not launch the gallery picker stand-in during setup (limit ${timeout} ms): ${result.error.message}`,
+			);
+		}
+
+		if (result.status !== 0) {
+			throw new Error(
+				`The gallery picker stand-in failed during setup (${result.signal ?? `exit ${result.status}`}). ${result.stderr}`,
+			);
+		}
+	});
+
+	afterAll(() => {
+		if (pickerDirectory) {
+			rmSync(pickerDirectory, { force: true, recursive: true });
+		}
+	});
+
 	test("Shows the chosen example on Enter", () => {
 		// Compare with the same example requested directly.
 		const { stdout } = runCli(["gallery", "--plain", "--fixture", "help"]);
-		const result = runGalleryPicker("printf '\\nfixture:help\\n'");
+		const result = runGalleryPicker("select");
 
 		expect(result).toEqual({ exitCode: 0, stderr: "", stdout });
 		expect(result.stdout).toContain("Usage");
 	});
 
 	test.each([
-		{ action: "Escape", pickerScript: "printf 'esc\\nfixture:help\\n'" },
-		{ action: "Enter without a match", pickerScript: "exit 1" },
-	])("Shows only cancellation on $action", ({ pickerScript }) => {
-		const result = runGalleryPicker(pickerScript);
+		{ action: "Escape", pickerResponse: "escape" },
+		{ action: "Enter without a match", pickerResponse: "no-match" },
+	])("Shows only cancellation on $action", ({ pickerResponse }) => {
+		const result = runGalleryPicker(pickerResponse);
 
 		expect(result).toEqual({
 			exitCode: 0,
@@ -786,7 +852,7 @@ describe("Gallery picker", () => {
 	});
 
 	test("Exits silently with code 130 on Ctrl+C", () => {
-		const result = runGalleryPicker("exit 130");
+		const result = runGalleryPicker("interrupt");
 
 		expect(result).toEqual({ exitCode: 130, stderr: "", stdout: "" });
 	});
@@ -794,14 +860,14 @@ describe("Gallery picker", () => {
 	test.each([
 		{
 			reason: "fzf reports an error",
-			pickerScript: "printf 'Picker failed' >&2; exit 2",
+			pickerResponse: "error",
 			stderr: "Picker failed",
 		},
-		{ reason: "fzf is missing", pickerScript: undefined, stderr: "" },
-		{ reason: "fzf exits successfully without a choice", pickerScript: "exit 0", stderr: "" },
-	])("Shows the whole gallery when $reason", ({ pickerScript, stderr }) => {
+		{ reason: "fzf is missing", pickerResponse: undefined, stderr: "" },
+		{ reason: "fzf exits successfully without a choice", pickerResponse: "empty", stderr: "" },
+	])("Shows the whole gallery when $reason", ({ pickerResponse, stderr }) => {
 		const { stdout } = runCli(["gallery", "--plain"]);
-		const result = runGalleryPicker(pickerScript);
+		const result = runGalleryPicker(pickerResponse);
 
 		expect(result).toEqual({ exitCode: 0, stderr, stdout });
 		expect(result.stdout).toContain("CLI style gallery");
@@ -812,12 +878,34 @@ describe("Gallery picker", () => {
 		{ stream: "standard error", terminalInput: true, terminalError: false },
 	])("Skips the picker when $stream is redirected", ({ terminalError, terminalInput }) => {
 		const { stdout } = runCli(["gallery", "--plain"]);
-		// If the CLI opens the picker, the stub interrupts the command.
-		const result = runGalleryPicker("exit 130", { terminalError, terminalInput });
+		// If the CLI opens the picker, the stand-in interrupts the command.
+		const result = runGalleryPicker("interrupt", { terminalError, terminalInput });
 
 		expect(result).toEqual({ exitCode: 0, stderr: "", stdout });
 		expect(result.stdout).toContain("CLI style gallery");
 	});
+
+	/**
+	 * Run the gallery with the shared stand-in or with no fzf on the search path.
+	 *
+	 * @param  {string}  [pickerResponse]
+	 *     The response the stand-in should produce. Omit to use the empty search directory.
+	 * @param  {{terminalError?: boolean, terminalInput?: boolean}}  [options]
+	 *     Which streams to connect to the terminal.
+	 * @returns  {{exitCode: number|null, stderr: string, stdout: string}}
+	 *     The gallery command's exit code and both output streams.
+	 */
+	function runGalleryPicker(pickerResponse, { terminalError = true, terminalInput = true } = {}) {
+		// Plain output makes terminal and redirected results directly comparable.
+		const args = ["gallery", "--plain", "--interactive"];
+
+		return runCliWithTerminalInput(args, {
+			commandPath: pickerResponse === undefined ? join(pickerDirectory, "empty") : pickerDirectory,
+			env: { ...terminalEnv, CLI_STYLE_TEST_PICKER_RESPONSE: pickerResponse },
+			terminalError,
+			terminalInput,
+		});
+	}
 });
 
 test("Keeps a throwing renderer's message and stack frames without colour", () => {
@@ -959,59 +1047,23 @@ function runCli(args, { env = terminalEnv, input = "", root = projectRoot } = {}
 }
 
 /**
- * Run the gallery with a stub or an empty search path in place of the real fzf.
- *
- * @param  {string}  [pickerScript]
- *     The shell commands that produce the picker's response. Omit to simulate missing fzf.
- * @param  {{terminalError?: boolean, terminalInput?: boolean}}  [options]
- *     Which streams to connect to the terminal.
- * @returns  {{exitCode: number|null, stderr: string, stdout: string}}
- *     The gallery command's exit code and both output streams.
- */
-function runGalleryPicker(pickerScript, { terminalError = true, terminalInput = true } = {}) {
-	// The child searches only this folder for fzf, even when the stub is absent.
-	const pickerDirectory = mkdtempSync(join(tmpdir(), "cli-style-picker-"));
-
-	try {
-		if (pickerScript !== undefined) {
-			// The stub supplies a key line only when the CLI asks fzf to expect Escape.
-			const requireEscape = 'case " $* " in *" --expect=esc "*) ;; *) exit 2 ;; esac';
-
-			writeFileSync(
-				join(pickerDirectory, "fzf"),
-				`#!/bin/sh\n${requireEscape}\n${pickerScript}\n`,
-				{
-					mode: 0o755,
-				},
-			);
-		}
-
-		// Plain output makes the terminal and redirected results directly comparable.
-		const args = ["gallery", "--plain", "--interactive"];
-
-		return runCliWithTerminalInput(args, {
-			commandPath: pickerDirectory,
-			terminalError,
-			terminalInput,
-		});
-	} finally {
-		rmSync(pickerDirectory, { force: true, recursive: true });
-	}
-}
-
-/**
  * Give the CLI a terminal while capturing both output streams separately.
  *
  * @param  {string[]}  args
  *     Arguments to pass after the binary.
- * @param  {{commandPath?: string, terminalError?: boolean, terminalInput?: boolean}}  [options]
- *     The CLI's search path and which streams to connect to the terminal.
+ * @param  {{commandPath?: string, env?: NodeJS.ProcessEnv, terminalError?: boolean, terminalInput?: boolean}}  [options]
+ *     The CLI's search path, environment and which streams to connect to the terminal.
  * @returns  {{exitCode: number|null, stderr: string, stdout: string}}
  *     The exit code from the command and its redirected output.
  */
 function runCliWithTerminalInput(
 	args,
-	{ commandPath = terminalEnv.PATH, terminalError = false, terminalInput = true } = {},
+	{
+		commandPath = terminalEnv.PATH,
+		env = terminalEnv,
+		terminalError = false,
+		terminalInput = true,
+	} = {},
 ) {
 	// Capture stdout in a file so it does not mix with stderr on the pseudo-terminal.
 	const directory = mkdtempSync(join(tmpdir(), "cli-style-terminal-input-"));
@@ -1031,7 +1083,7 @@ function runCliWithTerminalInput(
 			cwd: projectRoot,
 			encoding: "utf8",
 			env: {
-				...terminalEnv,
+				...env,
 				CLI_STYLE_TEST_PATH: commandPath,
 				CLI_STYLE_TEST_STDERR: stderrPath,
 				CLI_STYLE_TEST_STDOUT: stdoutPath,
