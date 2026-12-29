@@ -1,71 +1,54 @@
-import { help } from "../patterns/help.js";
+// The command names and descriptions shown to newcomers.
+const commandRows = [
+	{ term: "list", description: "List the available renderers." },
+	{ term: "describe", description: "Show the input fields for one renderer." },
+	{ term: "render", description: "Render JSON from standard input as styled text." },
+	{ term: "gallery", description: "Preview every style in this terminal." },
+	{ term: "adapter-path", description: "Print the path to the Bash, Python or Swift adapter." },
+];
 
-// The package command's help screen, written as data for `ui.help`.
+// Suggest only commands that root help lists.
+export const commandNames = commandRows.map(({ term }) => term);
+
+// Text and JSON help share the same wording and order.
 const helpData = {
 	title: "cli-style",
 	tagline: "Shared terminal output styles for local tools and package commands.",
-	usage: [
-		"cli-style --help",
-		"cli-style adapter-path bash|python",
-		"cli-style list [options]",
-		"cli-style describe <renderer> [options]",
-		"cli-style gallery [variant] [options]",
-		"cli-style render <renderer> [options] < input.json",
-	],
+	usage: "cli-style <command> [options]",
 	sections: [
+		{ heading: "Commands", rows: commandRows },
 		{
-			heading: "commands",
+			heading: "Options",
 			rows: [
-				{ term: "adapter-path", description: "Print a Bash or Python adapter path." },
-				{ term: "gallery", description: "Print the read-only style gallery." },
-				{ term: "list", description: "List available primitives and patterns." },
-				{ term: "describe", description: "Describe one renderer and its input fields." },
-				{ term: "render", description: "Render caller-provided JSON from stdin." },
-			],
-		},
-		{
-			heading: "gallery variants",
-			rows: [
+				{ term: "--json", description: "Print help, lists and errors as JSON." },
+				{ term: "--plain", description: "Turn off colour and Unicode symbols." },
+				{ term: "--no-colour", description: "Turn off colour." },
+				{ term: "--no-unicode", description: "Use ASCII symbols." },
 				{
-					term: "current, no-colour, no-unicode, plain",
-					description: "Review output under each terminal mode.",
+					term: "--light, --dark",
+					description: "Set the terminal theme.",
+					annotation: "default: detected",
 				},
-			],
-		},
-		{
-			heading: "options",
-			rows: [
-				{ term: "--light, --dark", description: "Override automatic terminal-theme detection." },
-				{ term: "--section <name>", description: "Show primitives or patterns." },
-				{ term: "--fixture <name>", description: "Show one named pattern fixture." },
-				{ term: "--profile <name>", description: "Render with a text profile." },
-				{ term: "--width <columns>", description: "Render with a fixed terminal width." },
-				{
-					term: "--interactive",
-					description: "Select a section or fixture with fzf when available.",
-				},
-				{ term: "--variants", description: "Show every capability variant." },
 				{ term: "-h, --help", description: "Show this help." },
 			],
 		},
 	],
+	examples: ["cli-style list", "cli-style describe status", "cli-style gallery --section patterns"],
+	hint: "Run cli-style gallery --help to see the gallery options.",
 };
 
 /**
- * Render the package command's help with its current terminal style. Under the JSON
- * profile the help is plain text, because the binary has no JSON form of its help.
+ * Build root help in the format selected by the caller.
  *
  * @param  {import("../create-cli-style.js").CliStyle}  ui
- *     The renderer configured by the binary.
+ *     The renderer configured for standard output.
  * @returns  {string}
- *     CLI help output.
+ *     Help text or a JSON success result, before the final newline.
  */
 export function renderHelp(ui) {
-	// ui.help returns its data unchanged under the JSON profile, so render plain text directly.
-	// Both branches use a text profile, so each renderer returns a string.
-	return /** @type {string} */ (
-		ui.options.profile === "json"
-			? help(helpData, { ...ui.options, profile: "plain" })
-			: ui.help(helpData)
-	);
+	if (ui.options.profile === "json") {
+		return JSON.stringify({ ok: true, data: { ...helpData, warnings: [] } });
+	}
+
+	return /** @type {string} */ (ui.help(helpData));
 }

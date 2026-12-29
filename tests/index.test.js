@@ -147,15 +147,7 @@ describe("Render contracts", () => {
 		expect(typeof output).toBe("string");
 		expect(output).toContain("\nUsage\n");
 		expect(output).toContain("cli-style gallery");
-		expect(output).toContain("cli-style render");
-	});
-
-	test("Renders plain CLI help when the renderer uses the JSON profile", () => {
-		const output = renderHelp(createCliStyle({ profile: "json" }));
-
-		expect(typeof output).toBe("string");
-		expect(output).toContain("\nUsage\n");
-		expect(output).not.toContain("\u001b[");
+		expect(output).toContain("% cli-style <command> [options]");
 	});
 
 	test("Exports divider primitive", () => {
