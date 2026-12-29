@@ -1,4 +1,5 @@
 import { profiles } from "../profiles/profiles.js";
+import { renderJsonResult } from "./json-result.js";
 
 // The command names and descriptions shown to newcomers.
 const commandRows = [
@@ -72,7 +73,10 @@ const rootHelp = {
 		{
 			heading: "Options",
 			rows: [
-				{ term: "--json", description: "Print help, lists and errors as JSON." },
+				{
+					term: "--json",
+					description: "Print renderers, adapter paths, help and errors as JSON.",
+				},
 				...appearanceOptions,
 				helpOption,
 			],
@@ -94,7 +98,7 @@ const rootHelp = {
  */
 export function renderHelp(ui, helpContent = rootHelp) {
 	if (ui.options.profile === "json") {
-		return JSON.stringify({ ok: true, data: { ...helpContent, warnings: [] } });
+		return renderJsonResult(helpContent);
 	}
 
 	return /** @type {string} */ (ui.help(helpContent));

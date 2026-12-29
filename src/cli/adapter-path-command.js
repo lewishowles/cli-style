@@ -9,6 +9,7 @@ import {
 	unknownOption,
 } from "./error-codes.js";
 import { choiceFormatter, helpFlags, helpOption } from "./help.js";
+import { renderJsonResult } from "./json-result.js";
 
 /**
  * The adapter the command was asked for, after its arguments are checked.
@@ -36,6 +37,9 @@ const adapterPaths = {
 // Adapter names accepted by the adapter-path command.
 export const adapterNames = Object.keys(adapterPaths);
 
+// Suggest only the options accepted by adapter-path.
+const adapterOptionNames = ["--json", ...helpFlags];
+
 // Adapter help lists the installed integrations by the names the command accepts.
 export const adapterPathHelp = {
 	title: "cli-style adapter-path",
@@ -52,7 +56,10 @@ export const adapterPathHelp = {
 				},
 			],
 		},
-		{ heading: "Options", rows: [helpOption] },
+		{
+			heading: "Options",
+			rows: [{ term: "--json", description: "Print the adapter path as JSON." }, helpOption],
+		},
 	],
 	examples: ['source "$(cli-style adapter-path bash)"', "cli-style adapter-path swift"],
 };
@@ -62,13 +69,11 @@ export const adapterPathHelp = {
  *
  * @param  {string[]}  args
  *     Arguments after the adapter-path command.
- * @param  {boolean}  [jsonMode]
- *     Whether the entry point selected JSON for this invocation.
  * @returns  {AdapterPathRequest}
  *     Adapter path request.
  */
-export function parseAdapterPathRequest(args = [], jsonMode = false) {
-	// Reject an invalid or missing adapter even when JSON is requested to report the mistake.
+export function parseAdapterPathRequest(args = []) {
+	// A path request takes one adapter name.
 	let adapter;
 
 	for (const [index, argument] of args.entries()) {
@@ -81,7 +86,12 @@ export function parseAdapterPathRequest(args = [], jsonMode = false) {
 		}
 
 		if (argument.startsWith("-")) {
-			throw unknownOption("adapter-path", argument, index, argument.includes("=") ? [] : helpFlags);
+			throw unknownOption(
+				"adapter-path",
+				argument,
+				index,
+				argument.includes("=") ? [] : adapterOptionNames,
+			);
 		}
 
 		if (adapter !== undefined) {
@@ -101,29 +111,27 @@ export function parseAdapterPathRequest(args = [], jsonMode = false) {
 		throw missingName("adapter-path", "adapter", adapterNames);
 	}
 
-	// adapter-path has no JSON result yet, so refuse --json once the other arguments are valid.
-	if (jsonMode) {
-		throw unknownOption("adapter-path", "--json");
-	}
-
 	return { adapter };
 }
 
 /**
- * Render the filesystem path for an adapter.
+ * Return the adapter path as bare text, which shell scripts can capture, or as a JSON result.
  *
  * @param  {AdapterPathRequest}  request
  *     Parsed adapter path request.
+ * @param  {boolean}  [jsonMode]
+ *     Return the path and adapter name in a JSON result.
  * @returns  {string}
- *     Adapter file or directory path.
+ *     The path or JSON result before the final newline.
  */
-export function renderAdapterPath(request) {
+export function renderAdapterPath(request, jsonMode = false) {
 	const adapterPath = adapterPaths[request.adapter];
 	const sourcePath = fileURLToPath(adapterPath.sourceUrl);
 
-	if (existsSync(sourcePath)) {
-		return sourcePath;
-	}
+	// A compiled binary resolves adapters relative to its installed location.
+	const path = existsSync(sourcePath)
+		? sourcePath
+		: join(dirname(process.execPath), "..", adapterPath.releasePath);
 
-	return join(dirname(process.execPath), "..", adapterPath.releasePath);
+	return jsonMode ? renderJsonResult({ adapter: request.adapter, path }) : path;
 }

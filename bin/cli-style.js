@@ -126,7 +126,7 @@ async function loadCommand(command) {
 
 			return {
 				help: adapterPathHelp,
-				run: (args, _ui, jsonMode) => renderAdapterPath(parseAdapterPathRequest(args, jsonMode)),
+				run: (args, _ui, jsonMode) => renderAdapterPath(parseAdapterPathRequest(args), jsonMode),
 			};
 		}
 		case "gallery": {

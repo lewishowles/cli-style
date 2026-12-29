@@ -5,6 +5,7 @@ import {
 } from "../catalogue/renderer-catalogue.js";
 import { missingName, unexpectedArgument, unknownOption, unknownRenderer } from "./error-codes.js";
 import { appearanceFlags, helpOption, sharedOptionNames } from "./help.js";
+import { renderJsonResult } from "./json-result.js";
 
 // Discovery help shows how to find a renderer name and inspect its fields.
 export const catalogueHelp = {
@@ -117,19 +118,23 @@ export function parseCatalogueRequest(command, args = []) {
  *     Text or JSON catalogue output.
  */
 export function renderCatalogue(request, options = {}) {
-	const data =
-		request.command === "list" ? rendererCatalogue : getRendererMetadata(request.renderer);
-
-	if (options.profile === "json") {
-		return JSON.stringify(data, null, 2);
-	}
-
 	if (request.command === "describe") {
 		// The parser checks that a description names an existing renderer.
-		return renderDescription(/** @type {(typeof rendererCatalogue)[number]} */ (data));
+		const renderer = /** @type {(typeof rendererCatalogue)[number]} */ (
+			getRendererMetadata(request.renderer)
+		);
+
+		return options.profile === "json"
+			? renderJsonResult({ renderer: publicRendererMetadata(renderer) })
+			: renderDescription(renderer);
 	}
 
-	return ["primitive", "pattern"]
+	if (options.profile === "json") {
+		return renderJsonResult({ renderers: rendererCatalogue.map(publicRendererMetadata) });
+	}
+
+	// Keep a blank line before the first category and between categories.
+	const lines = ["primitive", "pattern"]
 		.flatMap((category) => [
 			category,
 			...rendererCatalogue
@@ -137,8 +142,33 @@ export function renderCatalogue(request, options = {}) {
 				.map((renderer) => `  ${renderer.name}  ${renderer.api}`),
 			"",
 		])
-		.slice(0, -1)
-		.join("\n");
+		.slice(0, -1);
+
+	return ["", ...lines].join("\n");
+}
+
+/**
+ * Select the renderer fields published for scripts. The catalogue also serves adapter generation.
+ *
+ * @param  {(typeof rendererCatalogue)[number]}  renderer
+ *     Metadata for one renderer.
+ * @returns  {object}
+ *     The published renderer record with its input fields, parameter details and any gallery fixture.
+ */
+function publicRendererMetadata(renderer) {
+	return {
+		name: renderer.name,
+		category: renderer.category,
+		api: renderer.api,
+		fields: renderer.fields,
+		fixture: renderer.fixture,
+		params: renderer.params.map(({ default: defaultValue, name, required, type }) => ({
+			name,
+			type,
+			required,
+			default: defaultValue,
+		})),
+	};
 }
 
 /**
@@ -156,6 +186,7 @@ function renderDescription(renderer) {
 			: `cli-style gallery --fixture ${renderer.fixture}`;
 
 	return [
+		"",
 		renderer.name,
 		`Category: ${renderer.category}`,
 		`JavaScript: ${renderer.api}`,

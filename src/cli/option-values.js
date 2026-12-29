@@ -14,7 +14,7 @@ import { choiceFormatter, textProfiles } from "./help.js";
  * @param  {string[]}  args
  *     Arguments before the end-of-options separator.
  * @returns  {boolean}
- *     Whether help and errors should use JSON.
+ *     Whether output should use JSON.
  */
 export function requestsJson(args) {
 	return args.some(

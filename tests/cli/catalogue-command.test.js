@@ -207,15 +207,33 @@ describe("Catalogue commands", () => {
 		]);
 	});
 
-	test("Returns data-only JSON", () => {
-		const output = renderCatalogue(parseCatalogueRequest("describe", ["progress-bar"]), {
+	test("Publishes only the public renderer and parameter fields in JSON", () => {
+		const request = parseCatalogueRequest("describe", ["next-step-block"]);
+
+		const output = renderCatalogue(request, {
 			profile: "json",
 		});
 
-		const data = JSON.parse(output);
-
-		expect(data.name).toBe("progress-bar");
-		expect(data.fields).toEqual(["max", "value", "barWidth", "tone"]);
+		expect(JSON.parse(output)).toEqual({
+			ok: true,
+			data: {
+				renderer: {
+					name: "next-step-block",
+					category: "pattern",
+					api: "nextStepBlock",
+					fields: ["next", "reason", "title", "commands", "alternatives"],
+					fixture: "next-step-block",
+					params: [
+						{ name: "next", type: "string", required: false, default: "" },
+						{ name: "reason", type: "string", required: false, default: "" },
+						{ name: "title", type: "string", required: false, default: null },
+						{ name: "commands", type: "string[]", required: false, default: [] },
+						{ name: "alternatives", type: "string[]", required: false, default: [] },
+					],
+				},
+				warnings: [],
+			},
+		});
 	});
 
 	test.each([

@@ -48,4 +48,14 @@ describe("renderAdapterPath", () => {
 			expect(existsSync(renderAdapterPath(request))).toBe(true);
 		}
 	});
+
+	test("Returns the adapter name and its text path in a JSON success result", () => {
+		const request = parseAdapterPathRequest(["bash", "--json"]);
+		const output = renderAdapterPath(request, true);
+
+		expect(JSON.parse(output)).toEqual({
+			ok: true,
+			data: { adapter: "bash", path: renderAdapterPath(request), warnings: [] },
+		});
+	});
 });

@@ -5,6 +5,8 @@ import { delimiter, dirname, join } from "node:path";
 import { promisify, stripVTControlCharacters } from "node:util";
 import { describe, expect, test } from "bun:test";
 
+import { rendererNames } from "../../src/catalogue/renderer-catalogue.js";
+
 // Resolve the command and fixture files independently of the test runner's working directory.
 const projectRoot = join(import.meta.dir, "../..");
 // Use a stable terminal width and profile when asserting redirected output.
@@ -110,7 +112,13 @@ const commandHelpCases = [
 				heading: "Arguments",
 				rows: [{ term: "<adapter>", description: "The adapter to find: bash, python or swift." }],
 			},
-			{ heading: "Options", rows: [{ term: "-h, --help" }] },
+			{
+				heading: "Options",
+				rows: [
+					{ term: "--json", description: "Print the adapter path as JSON." },
+					{ term: "-h, --help" },
+				],
+			},
 		],
 	},
 ];
@@ -155,9 +163,13 @@ describe("Root command help", () => {
 						},
 						{
 							heading: "Options",
-							rows: [{ term: "--json" }, ...appearanceRows].map((row) =>
-								expect.objectContaining(row),
-							),
+							rows: [
+								{
+									term: "--json",
+									description: "Print renderers, adapter paths, help and errors as JSON.",
+								},
+								...appearanceRows,
+							].map((row) => expect.objectContaining(row)),
 						},
 					],
 					examples: [
@@ -406,11 +418,105 @@ describe("Root usage errors", () => {
 	});
 });
 
-test("Accepts the no-color alias before a command", () => {
+test("Lists primitives and patterns after a blank line", () => {
+	const result = runCli(["list"]);
+
+	expect(result).toEqual({
+		exitCode: 0,
+		stderr: "",
+		stdout: expect.stringMatching(/^\nprimitive\n[\s\S]+\n\npattern\n/u),
+	});
+	expect(result.stdout).toContain("  progress-bar  progressBar\n");
+	expect(result.stdout).toContain("  task-summary  taskSummary\n");
+});
+
+test("Lists renderers in one JSON success result", () => {
+	const result = runCli(["list", "--json"]);
+
+	expect(result).toEqual({ exitCode: 0, stderr: "", stdout: expect.any(String) });
+
+	// Check the envelope before reading the renderer records.
+	const response = /** @type {{data: {renderers: {name: string}[]}}} */ (
+		readJsonLine(result.stdout)
+	);
+
+	expect(response).toEqual({ ok: true, data: { renderers: expect.any(Array), warnings: [] } });
+	expect(response.data.renderers.map((renderer) => renderer.name)).toEqual(rendererNames);
+	expect(response.data.renderers.find((renderer) => renderer.name === "next-step-block")).toEqual({
+		name: "next-step-block",
+		category: "pattern",
+		api: "nextStepBlock",
+		fields: ["next", "reason", "title", "commands", "alternatives"],
+		fixture: "next-step-block",
+		params: [
+			{ name: "next", type: "string", required: false, default: "" },
+			{ name: "reason", type: "string", required: false, default: "" },
+			{ name: "title", type: "string", required: false, default: null },
+			{ name: "commands", type: "string[]", required: false, default: [] },
+			{ name: "alternatives", type: "string[]", required: false, default: [] },
+		],
+	});
+});
+
+test("Describes a renderer after a blank line and accepts the no-color alias", () => {
 	expect(runCli(["--no-color", "describe", "status"])).toEqual({
 		exitCode: 0,
 		stderr: "",
-		stdout: expect.stringContaining("JavaScript: status"),
+		stdout: [
+			"",
+			"status",
+			"Category: primitive",
+			"JavaScript: status",
+			"Fields: type, label, detail",
+			"Gallery: No focused fixture.",
+			"",
+		].join("\n"),
+	});
+});
+
+test("Describes a renderer in one JSON success result", () => {
+	const result = runCli(["describe", "status", "--json"]);
+
+	expect(result).toEqual({ exitCode: 0, stderr: "", stdout: expect.any(String) });
+	expect(readJsonLine(result.stdout)).toEqual({
+		ok: true,
+		data: {
+			renderer: {
+				name: "status",
+				category: "primitive",
+				api: "status",
+				fields: ["type", "label", "detail"],
+				params: [
+					{ name: "type", type: "string", required: false, default: "unknown" },
+					{ name: "label", type: "string", required: false, default: "" },
+					{ name: "detail", type: "string", required: false, default: "" },
+				],
+			},
+			warnings: [],
+		},
+	});
+});
+
+test("Prints the adapter path by itself for shell scripts", () => {
+	const result = runCli(["adapter-path", "bash"]);
+
+	expect(result).toEqual({
+		exitCode: 0,
+		stderr: "",
+		stdout: `${join(projectRoot, "adapters/bash/cli-style.sh")}\n`,
+	});
+});
+
+test.each([
+	{ args: ["--json", "adapter-path", "bash"] },
+	{ args: ["adapter-path", "bash", "--json"] },
+])("Prints the adapter path in one JSON success result for $args", ({ args }) => {
+	const result = runCli(args);
+
+	expect(result).toEqual({ exitCode: 0, stderr: "", stdout: expect.any(String) });
+	expect(readJsonLine(result.stdout)).toEqual({
+		ok: true,
+		data: { adapter: "bash", path: join(projectRoot, "adapters/bash/cli-style.sh"), warnings: [] },
 	});
 });
 
@@ -478,6 +584,12 @@ const usageErrors = [
 		hint: "Run cli-style gallery --fixture=help, or cli-style gallery --help to see every fixture.",
 	},
 	{
+		args: ["adapter-path", "bash", "--jsno"],
+		code: "UNKNOWN_OPTION",
+		message: '"--jsno" is not an option for cli-style adapter-path.',
+		hint: "Run cli-style adapter-path bash --json, or cli-style adapter-path --help to see its options.",
+	},
+	{
 		args: ["adapter-path", "bsah"],
 		code: "UNKNOWN_ADAPTER",
 		message: '"bsah" is not an adapter. Choose bash, python or swift.',
@@ -540,14 +652,14 @@ test.each([
 		message: "The gallery command produces styled text. Use --json for help and errors only.",
 	},
 	{
-		args: ["--json", "adapter-path", "bash"],
+		args: ["adapter-path", "bash", "--profile=json"],
 		code: "UNKNOWN_OPTION",
-		message: '"--json" is not an option for cli-style adapter-path.',
+		message: '"--profile=json" is not an option for cli-style adapter-path.',
 	},
 	{
-		args: ["adapter-path", "bash", "--json"],
+		args: ["describe", "status", "--profile=json"],
 		code: "UNKNOWN_OPTION",
-		message: '"--json" is not an option for cli-style adapter-path.',
+		message: '"--profile=json" is not an option for cli-style describe.',
 	},
 	{
 		args: ["render", "status", "--width", "abc", "--json"],

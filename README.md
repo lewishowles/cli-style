@@ -862,6 +862,48 @@ Muted status, labelled-line and empty-state prefixes use normal weight. Muted sp
 
 Run `cli-style --help` to see the available commands, and `cli-style <command> --help` to see a command's arguments, options and examples.
 
+### JSON results
+
+With `--json`, the CLI writes one JSON line to standard output. For `render` and `gallery`, `--json` applies only to help and errors. Successful runs of those commands produce styled text.
+
+A JSON success has `ok: true` and a `data` object with `warnings` (an empty array) and the requested result.
+
+- `list` returns `data.renderers`, an array of renderer records.
+- `describe` returns `data.renderer`, one renderer record.
+- `adapter-path` returns `data.adapter` for the adapter name and `data.path` for its filesystem path.
+- Help returns `title`, `tagline`, `usage`, `sections`, `examples` and `hint` in `data` when present.
+
+Each renderer record has a `name`, a `category` of `primitive` or `pattern`, and an `api` giving the JavaScript method. `fixture` is the name to pass to `cli-style gallery --fixture` to show that renderer's example on its own. It is omitted when the renderer has no such example.
+
+`fields` lists the accepted input names in the same order as `params`. Each entry in `params` adds `type`, `required` and `default` to the field's `name`. Use `type` as a description of the expected input and validate input separately. A `null` default means the parameter has no fixed default, whether it is required or optional.
+
+A failure has `ok: false` and an `error` object. Branch on the stable `error.code` and use `error.message` as a human-readable explanation whose wording may change. Unexpected failures also write a stack trace to standard error.
+
+The response structure is stable as the catalogue grows. Scripts should tolerate extra properties, new renderers and unfamiliar error codes.
+
+| Exit code | Meaning                                                                 |
+| --------- | ----------------------------------------------------------------------- |
+| `0`       | Success.                                                                |
+| `1`       | Unexpected failure.                                                     |
+| `64`      | Invalid or incomplete command arguments, or input required from a pipe. |
+| `65`      | Unusable piped input.                                                   |
+
+| Error code                                                                      | Exit code | Meaning                                                                                    |
+| ------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------ |
+| `UNKNOWN_COMMAND`                                                               | `64`      | The command name is unrecognised.                                                          |
+| `UNKNOWN_OPTION`                                                                | `64`      | The option is not accepted.                                                                |
+| `UNEXPECTED_ARGUMENT`                                                           | `64`      | The command received an extra argument.                                                    |
+| `MISSING_OPTION_VALUE`                                                          | `64`      | An option requires a value.                                                                |
+| `INVALID_OPTION_VALUE`                                                          | `64`      | An option received an unusable value.                                                      |
+| `MISSING_ADAPTER`, `MISSING_RENDERER`                                           | `64`      | The command requires an adapter or renderer name.                                          |
+| `UNKNOWN_ADAPTER`, `UNKNOWN_RENDERER`                                           | `64`      | The adapter or renderer name is unrecognised.                                              |
+| `UNKNOWN_GALLERY_SECTION`, `UNKNOWN_GALLERY_VARIANT`, `UNKNOWN_GALLERY_FIXTURE` | `64`      | The gallery name is unrecognised.                                                          |
+| `JSON_OUTPUT_UNSUPPORTED`                                                       | `64`      | The command produces styled text on success and supports JSON for help and errors.         |
+| `RENDER_INPUT_REQUIRED`                                                         | `64`      | The command needs a JSON object piped into standard input.                                 |
+| `RENDER_INPUT_INVALID`                                                          | `65`      | Piped input is empty, contains invalid JSON or contains a JSON value other than an object. |
+| `COMMAND_LOAD_FAILED`                                                           | `1`       | The CLI could not load the selected command.                                               |
+| `COMMAND_FAILED`                                                                | `1`       | The command failed unexpectedly while running.                                             |
+
 ## Generated adapter wrappers
 
 Named wrapper functions in the Python and Swift adapters are generated from `src/catalogue/renderer-catalogue.js` by `bun run generate:adapters`. Do not edit `adapters/python/cli_style/_wrappers.py` or `adapters/swift/Sources/CliStyle/Wrappers.swift` by hand. After changing the catalogue, run:

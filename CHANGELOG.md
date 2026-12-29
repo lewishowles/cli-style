@@ -2,9 +2,14 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- BREAKING: `cli-style list --json` and `cli-style describe --json` now return one JSON line with results in `data.renderers` and `data.renderer`, respectively. The renderer records omit `purpose` and the adapter wrapper notes (`adapterRequired`, `adapterOmit`, `languageNames`, `singular`).
+
 ### Added
 
 - Added `cli-style render help`, which shows a help screen from JSON content, with `cli_style.help(...)` in Python and `CliStyle.help(...)` in Swift. Both helpers need a `cli-style` command newer than 0.20.0. `ui.text` and `accent` remain JavaScript only.
+- Added `cli-style adapter-path --json`, which returns the adapter name and filesystem path in `data.adapter` and `data.path`.
 
 ### Changed
 
