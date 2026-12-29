@@ -368,21 +368,40 @@ describe("renderJsonInput", () => {
 
 	test.each([
 		{
+			input: " \n\t",
+			message: "No input was received. Pipe a JSON object into cli-style render.",
+		},
+		{
 			input: "{",
-			code: "RENDER_INPUT_INVALID",
-			message: "Render input must be valid JSON",
+			message: "Render input must be valid JSON.",
 		},
 		{
 			input: "[]",
-			code: "RENDER_INPUT_INVALID",
-			message: "Render input must be a JSON object",
+			message: "Render input must be a JSON object.",
 		},
-	])("Reports $code when render cannot produce text", ({ input, code, message }) => {
+		{
+			input: "null",
+			message: "Render input must be a JSON object.",
+		},
+		{
+			input: '"text"',
+			message: "Render input must be a JSON object.",
+		},
+		{
+			input: "4",
+			message: "Render input must be a JSON object.",
+		},
+	])("Explains why render cannot use $input", ({ input, message }) => {
 		try {
-			renderJsonInput(input, parseRenderRequest(["status"]));
+			renderJsonInput(input, parseRenderRequest(["chip"]));
 			throw new Error("Expected rendering to fail");
 		} catch (error) {
-			expect(error).toMatchObject({ code, message });
+			expect(error).toMatchObject({
+				code: "RENDER_INPUT_INVALID",
+				exitCode: 65,
+				hint: "cli-style describe chip to see the fields to use.",
+				message,
+			});
 		}
 	});
 

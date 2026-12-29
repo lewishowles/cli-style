@@ -13,6 +13,15 @@ const pseudoTerminalPrefix = `^D${String.fromCharCode(8)}${String.fromCharCode(8
 // instead of blocking the whole suite.
 const pythonSpawnTimeout = 10_000;
 
+// Adapters must receive plain diagnostics even when a caller forces colour.
+const forcedColourEnv = {
+	...process.env,
+	CI: "0",
+	FORCE_COLOR: "1",
+	NO_COLOR: undefined,
+	TERM: "xterm",
+};
+
 // Both adapters render the same command help, including an option with a default.
 const helpContent = {
 	title: "project-tool",
@@ -146,6 +155,30 @@ describe("Adapter smoke tests", () => {
 		expect(result.status).toBe(0);
 		expect(result.stdout.trim()).toBe("OK Build passed 184 tests");
 		expect(result.stderr).toBe("");
+	});
+
+	test("Bash adapter passes through the plain diagnostic and exit code for invalid JSON", () => {
+		const result = spawnSync(
+			"bash",
+			[
+				"-c",
+				'source adapters/bash/cli-style.sh && CLI_STYLE_BIN="$PWD/bin/cli-style.js" cli_style_render status',
+			],
+			{
+				encoding: "utf8",
+				env: forcedColourEnv,
+				input: "nope",
+				killSignal: "SIGKILL",
+				timeout: 2_000,
+			},
+		);
+
+		expect(result.error).toBeUndefined();
+		expect(result.status).toBe(65);
+		expect(result.stdout).toBe("");
+		expect(result.stderr).toContain("Render input must be valid JSON.");
+		expect(result.stderr).toContain("cli-style describe status");
+		expect(result.stderr).not.toContain("\u001b");
 	});
 
 	test("Bash adapter can be sourced from cli-style adapter-path", () => {
@@ -299,6 +332,40 @@ describe("Adapter smoke tests", () => {
 		expect(result.stdout.trim()).toBe("OK Build passed 184 tests");
 		expect(result.stderr).toBe("");
 	}, 30000);
+
+	// Python requires a dict but json.dumps writes NaN as a token that JSON does not allow.
+	test.each([
+		{ label: "float('nan')", message: /Render input must be valid JSON\./u },
+		{ label: "4", message: /\bTypeError:[\s\S]*\bat [^\r\n]*chip\.js:\d+:\d+/u },
+	])("Python adapter reports a plain diagnostic for chip label $label", ({ label, message }) => {
+		const result = spawnSync(
+			"python3",
+			[
+				"-c",
+				[
+					'"""Expose the CLI diagnostic as reported by the Python render API."""',
+					"import sys",
+					"from adapters.python.cli_style import CliStyleRenderError, render",
+					"try:",
+					`    render('chip', {'label': ${label}}, binary='./bin/cli-style.js')`,
+					"except CliStyleRenderError as error:",
+					"    sys.exit(str(error))",
+				].join("\n"),
+			],
+			{
+				encoding: "utf8",
+				env: forcedColourEnv,
+				killSignal: "SIGKILL",
+				timeout: pythonSpawnTimeout,
+			},
+		);
+
+		expect(result.error).toBeUndefined();
+		expect(result.status).toBe(1);
+		expect(result.stdout).toBe("");
+		expect(result.stderr).toMatch(message);
+		expect(result.stderr).not.toContain("\u001b");
+	});
 
 	test("Python package re-exports generated renderer wrappers", () => {
 		const result = spawnSync(
@@ -737,6 +804,63 @@ describe("Adapter smoke tests", () => {
 			rmSync(temporaryDirectory, { force: true, recursive: true });
 		}
 	}, 90000);
+
+	test("Swift adapter reports plain diagnostics for a rejected option and a throwing renderer", () => {
+		// Swift can encode a JSON object only, but the public width option can still be rejected.
+		const directory = mkdtempSync(join(tmpdir(), "cli-style-swift-errors-"));
+		const sourcePath = join(directory, "runner.swift");
+		const binaryPath = join(directory, "runner");
+
+		try {
+			const result = spawnSync(
+				"bash",
+				[
+					"-c",
+					[
+						`cat > "${sourcePath}" <<'SWIFT'`,
+						"import Foundation",
+						"",
+						"/// Print the diagnostics returned by the Swift render API.",
+						"@main",
+						"struct Runner {",
+						"  /// Exercise the CLI's usage and runtime failures through the same API.",
+						"  static func main() throws {",
+						'    try reportFailure(label: "Ready", width: 0)',
+						"    try reportFailure(label: 4)",
+						"  }",
+						"",
+						"  /// Write the failure message the adapter supplies to its caller.",
+						"  static func reportFailure(label: Any, width: Int? = nil) throws {",
+						'    let options = CliStyleOptions(binary: "./bin/cli-style.js", width: width)',
+						"",
+						"    do {",
+						'      _ = try CliStyle.render("chip", data: ["label": label], options: options)',
+						"    } catch CliStyleError.renderFailed(let message) {",
+						'      FileHandle.standardError.write(Data((message + "\\n").utf8))',
+						"    }",
+						"  }",
+						"}",
+						"SWIFT",
+						`swiftc -o "${binaryPath}" adapters/swift/Sources/CliStyle/CliStyle.swift adapters/swift/Sources/CliStyle/Wrappers.swift "${sourcePath}" && exec "${binaryPath}"`,
+					].join("\n"),
+				],
+				{
+					encoding: "utf8",
+					env: forcedColourEnv,
+					timeout: 30_000,
+				},
+			);
+
+			expect(result.error).toBeUndefined();
+			expectSwiftCommandSuccess(result, "Swift adapter failure diagnostics");
+			expect(result.stdout).toBe("");
+			expect(result.stderr).toContain('"0" is not a valid --width.');
+			expect(result.stderr).toMatch(/\bTypeError:[\s\S]*\bat [^\r\n]*chip\.js:\d+:\d+/u);
+			expect(result.stderr).not.toContain("\u001b");
+		} finally {
+			rmSync(directory, { force: true, recursive: true });
+		}
+	}, 90_000);
 
 	test("Swift help matches JavaScript help including both blank lines", () => {
 		// The temporary folder holds the Swift runner's source and compiled executable.

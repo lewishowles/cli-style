@@ -17,7 +17,7 @@ import {
 	sharedOptionNames,
 } from "../src/cli/help.js";
 import { requestsJson } from "../src/cli/option-values.js";
-import { showError } from "../src/cli/show-error.js";
+import { showExpectedError, showUnexpectedError } from "../src/cli/show-error.js";
 import { createCliStyle } from "../src/create-cli-style.js";
 
 /**
@@ -30,6 +30,7 @@ import { createCliStyle } from "../src/create-cli-style.js";
  *     The command to call when the user has asked it to do work.
  */
 
+// Let the process exit after pending writes to redirected streams have finished.
 process.exitCode = await run(process.argv.slice(2));
 
 /**
@@ -58,7 +59,7 @@ async function run(args) {
 	const command = args[commandIndex];
 
 	if (command === "--") {
-		return showError(unexpectedArgument("", command), errorContext);
+		return showExpectedError(unexpectedArgument("", command), errorContext);
 	}
 
 	// An explicit JSON request takes precedence over text appearance options.
@@ -76,7 +77,7 @@ async function run(args) {
 			? unknownOption("", command, commandIndex, command.includes("=") ? [] : sharedOptionNames)
 			: unknownCommand(command, commandIndex, commandNames);
 
-		return showError(error, errorContext);
+		return showExpectedError(error, errorContext);
 	}
 
 	// Command parsers report argument positions relative to the first word after the command name.
@@ -89,7 +90,7 @@ async function run(args) {
 	try {
 		selectedCommand = await loadCommand(command);
 	} catch (error) {
-		return showError(commandLoadError(command), commandContext, error);
+		return showUnexpectedError(commandLoadError(command), error, commandContext);
 	}
 
 	try {
@@ -102,10 +103,10 @@ async function run(args) {
 		return 0;
 	} catch (error) {
 		if (isCliError(error)) {
-			return showError(error, commandContext);
+			return showExpectedError(error, commandContext);
 		}
 
-		return showError(commandFailed(command), commandContext, error);
+		return showUnexpectedError(commandFailed(command), error, commandContext);
 	}
 }
 
@@ -154,13 +155,17 @@ async function loadCommand(command) {
 			};
 		}
 		case "render": {
-			const { parseRenderRequest, renderCommandHelp, renderJsonInput } =
+			const { parseRenderRequest, renderCommandHelp, renderJsonInput, requirePipedInput } =
 				await import("../src/cli/render-command.js");
 
 			return {
 				help: renderCommandHelp,
 				async run(args, ui, jsonMode) {
 					const request = parseRenderRequest(args, jsonMode);
+
+					requirePipedInput(request, process.stdin.isTTY);
+
+					// Read only after the options and source of input have been checked.
 					const input = await readStdin();
 
 					return renderJsonInput(input, request, ui.options);

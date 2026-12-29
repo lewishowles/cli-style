@@ -11,12 +11,18 @@ import { choiceFormatter } from "./help.js";
  *     The process status for the failure.
  * @property {string} message
  *     The explanation shared by text and JSON output.
- * @property {string} [title]
+ * @property {string} title
  *     The heading for a text error block.
  * @property {string} [hint]
  *     The help command and what it shows.
  * @property {{index: number, replacement: string}} [correction]
  *     The argument to replace when suggesting a corrected command.
+ */
+
+/**
+ * The error reported alongside a stack trace when a command fails unexpectedly.
+ *
+ * @typedef {Pick<CliError, "code" | "exitCode" | "message">} CommandFailure
  */
 
 /**
@@ -244,15 +250,55 @@ export function jsonOutputUnsupported(command) {
 }
 
 /**
- * Preserve the render input diagnostic used by the adapters.
+ * Explain why piped render input cannot be used.
  *
  * @param  {string}  message
- *     The existing one-line diagnostic for the rejected input.
+ *     What was wrong with the input.
+ * @param  {string}  renderer
+ *     The renderer whose fields the user needs.
  * @returns  {CliError}
- *     The input failure, printed without an error block.
+ *     The data error with a pointer to the renderer's fields.
  */
-export function renderInputError(message) {
-	return { code: "RENDER_INPUT_INVALID", exitCode: 1, message };
+export function renderInputError(message, renderer) {
+	return {
+		code: "RENDER_INPUT_INVALID",
+		exitCode: 65,
+		title: "Unusable render input",
+		message,
+		hint: describeRendererHint(renderer),
+	};
+}
+
+/**
+ * Show how to supply JSON when render is started with terminal input.
+ *
+ * @param  {string}  renderer
+ *     The renderer chosen on the command line.
+ * @param  {string}  example
+ *     A complete command that pipes JSON to a renderer.
+ * @returns  {CliError}
+ *     The usage error with an example and a pointer to the chosen renderer's fields.
+ */
+export function renderInputRequired(renderer, example) {
+	return {
+		code: "RENDER_INPUT_REQUIRED",
+		exitCode: 64,
+		title: "Render input required",
+		message: "Pipe a JSON object into cli-style render.",
+		hint: `${example} for an example, then run ${describeRendererHint(renderer)}`,
+	};
+}
+
+/**
+ * Point to the fields for the renderer chosen on the command line.
+ *
+ * @param  {string}  renderer
+ *     The name accepted by render and describe.
+ * @returns  {string}
+ *     The describe command and what it shows.
+ */
+function describeRendererHint(renderer) {
+	return `cli-style describe ${renderer} to see the fields to use.`;
 }
 
 /**
@@ -260,7 +306,7 @@ export function renderInputError(message) {
  *
  * @param  {string}  command
  *     The command that failed.
- * @returns  {CliError}
+ * @returns  {CommandFailure}
  *     The error to report alongside the original exception.
  */
 export function commandFailed(command) {
@@ -316,7 +362,9 @@ export function isCliError(error) {
 		"exitCode" in error &&
 		typeof error.exitCode === "number" &&
 		"message" in error &&
-		typeof error.message === "string"
+		typeof error.message === "string" &&
+		"title" in error &&
+		typeof error.title === "string"
 	);
 }
 
@@ -339,7 +387,7 @@ function commandHelpHint(command) {
  *
  * @param  {string}  command
  *     The command whose module failed to load.
- * @returns  {CliError}
+ * @returns  {CommandFailure}
  *     The error to report alongside the original exception.
  */
 export function commandLoadError(command) {

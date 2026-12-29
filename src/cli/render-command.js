@@ -29,6 +29,7 @@ import {
 	jsonOutputUnsupported,
 	missingName,
 	renderInputError,
+	renderInputRequired,
 	unexpectedArgument,
 	unknownOption,
 	unknownRenderer,
@@ -37,6 +38,9 @@ import { appearanceFlags, sharedOptionNames, textOutputHelpOptions } from "./hel
 import { readWidth, validateProfile } from "./option-values.js";
 
 export { rendererNames };
+
+// This payload is an example for the status renderer.
+const statusExample = `echo '{"type":"success","label":"Build passed","detail":"184 tests"}' | cli-style render status`;
 
 // Render help shows how to pipe a complete JSON object to a named renderer.
 export const renderCommandHelp = {
@@ -52,9 +56,7 @@ export const renderCommandHelp = {
 		},
 		{ heading: "Options", rows: textOutputHelpOptions },
 	],
-	examples: [
-		`echo '{"type":"success","label":"Build passed","detail":"184 tests"}' | cli-style render status`,
-	],
+	examples: [statusExample],
 	hint: "Run cli-style describe <renderer> to see the fields to put in the JSON.",
 };
 
@@ -253,6 +255,20 @@ function requireRenderer(request) {
 }
 
 /**
+ * Refuse terminal input so render cannot wait for JSON typed by hand.
+ *
+ * @param  {RenderRequest}  request
+ *     The validated request, whose renderer determines the help to show.
+ * @param  {boolean}  [isTerminal]
+ *     Whether standard input is a terminal.
+ */
+export function requirePipedInput(request, isTerminal) {
+	if (isTerminal) {
+		throw renderInputRequired(request.renderer, statusExample);
+	}
+}
+
+/**
  * Render caller-provided JSON through a named renderer.
  *
  * @param  {string}  json
@@ -265,7 +281,7 @@ function requireRenderer(request) {
  *     Rendered text.
  */
 export function renderJsonInput(json, request, options = {}) {
-	const input = parseJsonObject(json);
+	const input = parseJsonObject(json, request.renderer);
 	const renderer = renderers[request.renderer];
 
 	// The command parser accepts only text output, so the selected renderer returns text.
@@ -282,20 +298,29 @@ export function renderJsonInput(json, request, options = {}) {
  *
  * @param  {string}  json
  *     JSON input.
+ * @param  {string}  renderer
+ *     The renderer whose fields the input must supply.
  * @returns  {object}
  *     Parsed input object.
  */
-function parseJsonObject(json) {
+function parseJsonObject(json, renderer) {
+	if (json.trim() === "") {
+		throw renderInputError(
+			"No input was received. Pipe a JSON object into cli-style render.",
+			renderer,
+		);
+	}
+
 	let input;
 
 	try {
 		input = JSON.parse(json);
 	} catch {
-		throw renderInputError("Render input must be valid JSON");
+		throw renderInputError("Render input must be valid JSON.", renderer);
 	}
 
 	if (input === null || Array.isArray(input) || typeof input !== "object") {
-		throw renderInputError("Render input must be a JSON object");
+		throw renderInputError("Render input must be a JSON object.", renderer);
 	}
 
 	return input;

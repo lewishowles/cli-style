@@ -1,14 +1,17 @@
 import { execFile, spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { promisify } from "node:util";
+import { promisify, stripVTControlCharacters } from "node:util";
 import { describe, expect, test } from "bun:test";
 
 // Resolve the command and fixture files independently of the test runner's working directory.
 const projectRoot = join(import.meta.dir, "../..");
 // Use a stable terminal width and profile when asserting redirected output.
 const terminalEnv = { ...process.env, CI: "0", COLUMNS: "100", FORCE_COLOR: "0", NO_COLOR: "1" };
+
+// Exercise redirected streams even when the environment requests colour.
+const forcedColourEnv = { ...terminalEnv, FORCE_COLOR: "1", NO_COLOR: undefined, TERM: "xterm" };
 
 // Use the same example to check the help wording and to run the command in a shell.
 const renderExample = `echo '{"type":"success","label":"Build passed","detail":"184 tests"}' | cli-style render status`;
@@ -489,10 +492,11 @@ const usageErrors = [
 ];
 
 test.each(usageErrors)("Explains $code for $args in text", ({ args, message, hint }) => {
-	const result = runCli(args);
+	const result = runCli(args, { env: forcedColourEnv });
 
 	expect(result).toEqual({ exitCode: 64, stdout: "", stderr: expect.stringContaining(message) });
 	expect(result.stderr).toContain(hint);
+	expect(result.stderr).not.toContain("\u001b");
 });
 
 test.each(usageErrors)("Explains $code for $args in JSON", ({ args, code, message }) => {
@@ -557,21 +561,126 @@ test.each([
 	expect(readJsonLine(result.stdout)).toEqual({ ok: false, error: { code, message } });
 });
 
-test("Keeps the one-line render input error and exit code for adapters", () => {
-	expect(runCli(["render", "status"])).toEqual({
-		exitCode: 1,
-		stderr: "Render input must be valid JSON\n",
+test.each([
+	{ input: "nope", message: "Render input must be valid JSON." },
+	{ input: "[]", message: "Render input must be a JSON object." },
+	{ input: "", message: "No input was received." },
+])("Explains unusable render input $input without colour", ({ input, message }) => {
+	const result = runCli(["render", "chip"], { env: forcedColourEnv, input });
+
+	expect(result).toEqual({
+		exitCode: 65,
+		stderr: expect.stringContaining("Unusable render input"),
 		stdout: "",
 	});
+	expect(result.stderr).toContain(message);
+	expect(result.stderr).toContain("Run cli-style describe chip to see the fields to use.");
+	expect(result.stderr).not.toContain("\u001b");
+});
+
+test.each([
+	{ noColour: undefined, expectColour: true },
+	{ noColour: "1", expectColour: false },
+])(
+	"Uses terminal colour for render errors when NO_COLOR=$noColour",
+	({ noColour, expectColour }) => {
+		// Let the CLI detect terminal colour while testing both NO_COLOR settings.
+		const result = runRenderWithTerminalError("nope", {
+			...terminalEnv,
+			FORCE_COLOR: undefined,
+			NO_COLOR: noColour,
+			TERM: "xterm-256color",
+		});
+
+		expect(result).toEqual({
+			exitCode: 65,
+			stderr: expect.stringContaining("Unusable render input"),
+			stdout: "",
+		});
+		expect(result.stderr).toContain("Render input must be valid JSON.");
+		expect(result.stderr.includes("\u001b[")).toBe(expectColour);
+	},
+);
+
+test("Keeps a throwing renderer's stack trace in colour on a terminal", () => {
+	// A numeric label throws only while the renderer styles output, even though stdout is redirected.
+	const result = runRenderWithTerminalError('{"label":4}', forcedColourEnv);
+
+	expect(result).toEqual({ exitCode: 1, stderr: expect.stringContaining("\u001b["), stdout: "" });
+
+	// Match the exception and its frame regardless of where Bun inserts colour codes.
+	const stackTrace = stripVTControlCharacters(result.stderr);
+
+	expect(stackTrace).toContain("TypeError");
+	expect(stackTrace).toContain("value.replace is not a function");
+	expect(stackTrace).toMatch(/\bat [^\r\n]*chip\.js:\d+:\d+/u);
+});
+
+test("Explains how to pipe JSON when standard input is a terminal", () => {
+	const result = runCliWithTerminalInput(["render", "chip"]);
+
+	expect(result).toEqual({
+		exitCode: 64,
+		stderr: expect.stringContaining("Render input required"),
+		stdout: "",
+	});
+	expect(result.stderr).toContain(renderExample);
+	expect(result.stderr).toContain("cli-style describe chip");
+	expect(result.stderr).not.toContain("cli-style render chip");
+});
+
+test("Reports argument mistakes before checking terminal input", () => {
+	expect(runCliWithTerminalInput(["render", "chip", "--width", "0"])).toEqual({
+		exitCode: 64,
+		stderr: expect.stringContaining('"0" is not a valid --width.'),
+		stdout: "",
+	});
+});
+
+test("Shows render help with terminal input", () => {
+	expect(runCliWithTerminalInput(["render", "chip", "--help"])).toEqual({
+		exitCode: 0,
+		stderr: "",
+		stdout: expect.stringContaining("\ncli-style render\n"),
+	});
+});
+
+test("Keeps a throwing renderer's message and stack frames without colour", () => {
+	const result = runCli(["render", "chip"], {
+		env: forcedColourEnv,
+		input: '{"label":4}',
+	});
+
+	expect(result).toEqual({ exitCode: 1, stderr: expect.stringContaining("TypeError"), stdout: "" });
+	expect(result.stderr).toContain("value.replace is not a function");
+	expect(result.stderr).toMatch(/\bat [^\r\n]*chip\.js:\d+:\d+/u);
+	expect(result.stderr).not.toContain("\u001b");
+});
+
+test("Keeps forced colour in successful render output", () => {
+	const result = runCli(["render", "chip"], {
+		env: forcedColourEnv,
+		input: '{"label":"Ready"}',
+	});
+
+	expect(result).toEqual({
+		exitCode: 0,
+		stderr: "",
+		stdout: expect.stringContaining("\u001b["),
+	});
+	expect(result.stdout).toContain("Ready");
 });
 
 test("Reports broken command imports and unexpected failures while root help remains available", () => {
 	// Replace a command module in isolation, so the real checkout stays runnable.
 	const fixture = mkdtempSync(join(tmpdir(), "cli-style-command-line-"));
 
-	// Match Bun's diagnostic and the frame for the module we broke.
+	// Match the exception's message and the frame for the module we broke.
 	const loadFailure =
-		/^error: Test command module failed to load\r?\n[ \t]+at [^\r\n]*[/\\]src[/\\]cli[/\\]render-command\.js:\d+:\d+/mu;
+		/\bTest command module failed to load\r?\n[ \t]+at [^\r\n]*[/\\]src[/\\]cli[/\\]render-command\.js:\d+:\d+/mu;
+
+	// Both the stack on stderr and any JSON on stdout must be plain under forced colour.
+	const fixtureOptions = { env: forcedColourEnv, root: fixture };
 
 	try {
 		cpSync(join(projectRoot, "bin"), join(fixture, "bin"), { recursive: true });
@@ -582,25 +691,29 @@ test("Reports broken command imports and unexpected failures while root help rem
 			'throw new Error("Test command module failed to load");\n',
 		);
 
-		expect(runCli(["--help"], fixture)).toEqual({
+		expect(runCli(["--help"], { root: fixture })).toEqual({
 			exitCode: 0,
 			stderr: "",
 			stdout: expect.stringContaining("% cli-style <command> [options]"),
 		});
 
-		expect(runCli(["render", "status"], fixture)).toEqual({
+		const failedImport = runCli(["render", "status"], fixtureOptions);
+
+		expect(failedImport).toEqual({
 			exitCode: 1,
 			stderr: expect.stringMatching(loadFailure),
 			stdout: "",
 		});
+		expect(failedImport.stderr).not.toContain("\u001b");
 
-		const result = runCli(["--json", "render", "status"], fixture);
+		const result = runCli(["--json", "render", "status"], fixtureOptions);
 
 		expect(result).toEqual({
 			exitCode: 1,
 			stderr: expect.stringMatching(loadFailure),
 			stdout: expect.any(String),
 		});
+		expect(result.stderr).not.toContain("\u001b");
 		expect(readJsonLine(result.stdout)).toEqual({
 			ok: false,
 			error: { code: "COMMAND_LOAD_FAILED", message: 'Could not load the "render" command.' },
@@ -612,27 +725,29 @@ test("Reports broken command imports and unexpected failures while root help rem
 			[
 				"export const renderCommandHelp = {};",
 				"export function parseRenderRequest() { return { renderer: 'status' }; }",
+				"export function requirePipedInput() {}",
 				'export function renderJsonInput() { throw new Error("Test rendering failed"); }',
 			].join("\n"),
 		);
 
 		// The error and its stack both belong on standard error in every output mode.
 		const runtimeFailure =
-			/^error: Test rendering failed\r?\n[ \t]+at [^\r\n]*render-command\.js:\d+:\d+/mu;
+			/\bTest rendering failed\r?\n[ \t]+at [^\r\n]*render-command\.js:\d+:\d+/mu;
 
-		expect(runCli(["render", "status"], fixture)).toEqual({
+		expect(runCli(["render", "status"], fixtureOptions)).toEqual({
 			exitCode: 1,
 			stderr: expect.stringMatching(runtimeFailure),
 			stdout: "",
 		});
 
-		const failedRender = runCli(["render", "status", "--profile=json"], fixture);
+		const failedRender = runCli(["render", "status", "--profile=json"], fixtureOptions);
 
 		expect(failedRender).toEqual({
 			exitCode: 1,
 			stderr: expect.stringMatching(runtimeFailure),
 			stdout: expect.any(String),
 		});
+		expect(failedRender.stderr).not.toContain("\u001b");
 		expect(readJsonLine(failedRender.stdout)).toEqual({
 			ok: false,
 			error: { code: "COMMAND_FAILED", message: 'Could not run the "render" command.' },
@@ -643,29 +758,130 @@ test("Reports broken command imports and unexpected failures while root help rem
 });
 
 /**
- * Run the real entry point with redirected output and closed input.
+ * Run the real entry point with redirected output and optional piped input.
  *
  * @param  {string[]}  args
  *     Arguments to pass after the binary.
- * @param  {string}  root
- *     The package directory or an isolated copy of it.
+ * @param  {{env?: NodeJS.ProcessEnv, input?: string, root?: string}}  [options]
+ *     The environment, input text and package directory to use.
  * @returns  {{exitCode: number|null, stderr: string, stdout: string}}
  *     The process exit code and both output streams. A signal leaves the exit code null.
  */
-function runCli(args, root = projectRoot) {
+function runCli(args, { env = terminalEnv, input = "", root = projectRoot } = {}) {
 	// A hung process fails the test instead of waiting for terminal input.
 	const result = spawnSync(process.execPath, [join(root, "bin/cli-style.js"), ...args], {
 		cwd: root,
 		encoding: "utf8",
-		env: terminalEnv,
+		env,
+		input,
 		killSignal: "SIGKILL",
-		stdio: ["ignore", "pipe", "pipe"],
 		timeout: 2_000,
 	});
 
 	expect(result.error).toBeUndefined();
 
 	return { exitCode: result.status, stderr: result.stderr, stdout: result.stdout };
+}
+
+/**
+ * Give the CLI terminal input while capturing its output streams separately.
+ *
+ * @param  {string[]}  args
+ *     Arguments to pass after the binary.
+ * @returns  {{exitCode: number|null, stderr: string, stdout: string}}
+ *     The exit code from the command and its redirected output.
+ */
+function runCliWithTerminalInput(args) {
+	// Preserve the command's two streams by redirecting them before the pseudo-terminal merges them.
+	const directory = mkdtempSync(join(tmpdir(), "cli-style-terminal-input-"));
+	const command = 'exec "$@" > "$CLI_STYLE_TEST_STDOUT" 2> "$CLI_STYLE_TEST_STDERR"';
+	const stdoutPath = join(directory, "stdout");
+	const stderrPath = join(directory, "stderr");
+	const shellArgs = ["sh", "-c", command, "sh", process.execPath, "bin/cli-style.js", ...args];
+
+	try {
+		const result = spawnSync("script", pseudoTerminalArgs(shellArgs), {
+			cwd: projectRoot,
+			env: { ...terminalEnv, CLI_STYLE_TEST_STDERR: stderrPath, CLI_STYLE_TEST_STDOUT: stdoutPath },
+			killSignal: "SIGKILL",
+			timeout: 2_000,
+		});
+
+		expect(result.error).toBeUndefined();
+
+		return {
+			exitCode: result.status,
+			stderr: readFileSync(stderrPath, "utf8"),
+			stdout: readFileSync(stdoutPath, "utf8"),
+		};
+	} finally {
+		rmSync(directory, { force: true, recursive: true });
+	}
+}
+
+/**
+ * Run render chip with piped input and standard error attached to a terminal.
+ *
+ * @param  {string}  input
+ *     The text to pipe to the renderer.
+ * @param  {NodeJS.ProcessEnv}  env
+ *     The settings that control whether the renderer and the terminal use colour.
+ * @returns  {{exitCode: number|null, stderr: string, stdout: string}}
+ *     The exit code, standard error shown on the terminal and redirected standard output.
+ */
+function runRenderWithTerminalError(input, env) {
+	// Redirect stdout so only the CLI's standard error reaches the terminal.
+	const directory = mkdtempSync(join(tmpdir(), "cli-style-terminal-error-"));
+	// Keep standard output available for assertions.
+	const stdoutPath = join(directory, "stdout");
+	// Pass the input as a separate shell argument so the shell leaves it intact.
+	const command = 'printf "%s" "$3" | "$1" bin/cli-style.js render chip > "$2"';
+	// Pass the CLI path, output path and input to the shell as positional arguments.
+	const shellArgs = ["sh", "-c", command, "sh", process.execPath, stdoutPath, input];
+
+	try {
+		// script reads the controlling end of the pseudo-terminal while the CLI runs.
+		const result = spawnSync("script", pseudoTerminalArgs(shellArgs), {
+			cwd: projectRoot,
+			encoding: "utf8",
+			env,
+			killSignal: "SIGKILL",
+			timeout: 2_000,
+		});
+
+		expect(result.error).toBeUndefined();
+		expect(result.stderr).toBe("");
+
+		return {
+			exitCode: result.status,
+			stderr: result.stdout,
+			stdout: readFileSync(stdoutPath, "utf8"),
+		};
+	} finally {
+		rmSync(directory, { force: true, recursive: true });
+	}
+}
+
+/**
+ * Run a command under script and preserve its exit code on macOS and Linux.
+ *
+ * @param  {string[]}  command
+ *     The command and its arguments as separate shell words.
+ * @returns  {string[]}
+ *     The arguments for the platform's script command.
+ */
+function pseudoTerminalArgs(command) {
+	if (process.platform === "darwin") {
+		return ["-q", "/dev/null", ...command];
+	}
+
+	// Util-linux takes a shell command and needs -e to preserve its exit status.
+	return [
+		"-qe",
+		"-c",
+		command.map((word) => `'${word.replaceAll("'", "'\\''")}'`).join(" "),
+		"/dev/null",
+	];
 }
 
 /**
