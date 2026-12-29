@@ -278,27 +278,34 @@ describe("Command help", () => {
 	});
 
 	test("Runs the render example copied from help", () => {
-		// Ask the shell to resolve the package's executable by the name shown in help.
-		const path = [join(projectRoot, "bin"), dirname(process.execPath), process.env.PATH].join(
-			delimiter,
-		);
+		// Link this checkout's command under the name shown in help, as a package install does.
+		const directory = mkdtempSync(join(tmpdir(), "cli-style-render-example-"));
 
-		const result = spawnSync("sh", ["-c", renderExample], {
-			cwd: projectRoot,
-			encoding: "utf8",
-			env: { ...terminalEnv, PATH: path },
-			killSignal: "SIGKILL",
-			stdio: ["ignore", "pipe", "pipe"],
-			timeout: 2_000,
-		});
+		try {
+			symlinkSync(join(projectRoot, "bin/cli-style.js"), join(directory, "cli-style"));
 
-		expect(result.error).toBeUndefined();
-		expect({ exitCode: result.status, stderr: result.stderr, stdout: result.stdout }).toEqual({
-			exitCode: 0,
-			stderr: "",
-			stdout: expect.stringContaining("Build passed"),
-		});
-		expect(result.stdout).toContain("184 tests");
+			// The linked command comes first, so the shell cannot pick an installed cli-style instead.
+			const path = [directory, dirname(process.execPath), process.env.PATH].join(delimiter);
+
+			const result = spawnSync("sh", ["-c", renderExample], {
+				cwd: projectRoot,
+				encoding: "utf8",
+				env: { ...terminalEnv, PATH: path },
+				killSignal: "SIGKILL",
+				stdio: ["ignore", "pipe", "pipe"],
+				timeout: 2_000,
+			});
+
+			expect(result.error).toBeUndefined();
+			expect({ exitCode: result.status, stderr: result.stderr, stdout: result.stdout }).toEqual({
+				exitCode: 0,
+				stderr: "",
+				stdout: expect.stringContaining("Build passed"),
+			});
+			expect(result.stdout).toContain("184 tests");
+		} finally {
+			rmSync(directory, { force: true, recursive: true });
+		}
 	});
 });
 
