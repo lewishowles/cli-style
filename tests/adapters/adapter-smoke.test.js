@@ -22,6 +22,23 @@ const forcedColourEnv = {
 	TERM: "xterm",
 };
 
+// The Swift package's source directory, relative to the repository root.
+const swiftAdapterPath = "adapters/swift/Sources/CliStyle";
+
+// The wrapper source also lists the renderers exercised by the fallback test.
+const swiftWrappersPath = join(swiftAdapterPath, "Wrappers.swift");
+
+// Every probe that builds the adapter needs these package sources.
+const swiftAdapterSources = [
+	join(swiftAdapterPath, "CliStyle.swift"),
+	swiftWrappersPath,
+	join(swiftAdapterPath, "PlainText.swift"),
+	join(swiftAdapterPath, "PlainTextValues.swift"),
+];
+
+// Shell commands pass the same sources as separate arguments.
+const swiftAdapterShellSources = swiftAdapterSources.join(" ");
+
 // Both adapters render the same command help, including an option with a default.
 const helpContent = {
 	title: "project-tool",
@@ -1345,7 +1362,6 @@ describe("Adapter smoke tests", () => {
 		const swiftSourcePath = join(temporaryDirectory, "runner.swift");
 		const swiftBinaryPath = join(temporaryDirectory, "runner");
 		const commandPath = join(temporaryDirectory, "cli-style");
-		const adapterPath = "adapters/swift/Sources/CliStyle";
 
 		try {
 			writeFileSync(
@@ -1372,14 +1388,7 @@ describe("Adapter smoke tests", () => {
 			// Compile the same sources that Swift adapter users import.
 			const compilation = spawnSync(
 				"swiftc",
-				[
-					"-o",
-					swiftBinaryPath,
-					`${adapterPath}/CliStyle.swift`,
-					`${adapterPath}/Wrappers.swift`,
-					`${adapterPath}/PlainText.swift`,
-					swiftSourcePath,
-				],
+				["-o", swiftBinaryPath, ...swiftAdapterSources, swiftSourcePath],
 				{ encoding: "utf8", timeout: 60_000 },
 			);
 
@@ -1452,8 +1461,6 @@ describe("Adapter smoke tests", () => {
 		({ diagnosticPrefix, inputSize, scriptLines }) => {
 			// Keep the runner and fake command isolated for each case.
 			const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));
-			// Compile the same sources that Swift adapter users import.
-			const adapterPath = "adapters/swift/Sources/CliStyle";
 			// The runner exposes the full return value or error message on stdout.
 			const swiftSourcePath = join(temporaryDirectory, "runner.swift");
 			// Run the compiled probe directly so the timeout stops the process holding the pipes.
@@ -1491,14 +1498,7 @@ describe("Adapter smoke tests", () => {
 				// Build the probe separately so build errors fail before the pipe test starts.
 				const compilation = spawnSync(
 					"swiftc",
-					[
-						"-o",
-						swiftBinaryPath,
-						`${adapterPath}/CliStyle.swift`,
-						`${adapterPath}/Wrappers.swift`,
-						`${adapterPath}/PlainText.swift`,
-						swiftSourcePath,
-					],
+					["-o", swiftBinaryPath, ...swiftAdapterSources, swiftSourcePath],
 					{ encoding: "utf8", killSignal: "SIGKILL", timeout: 60_000 },
 				);
 
@@ -1544,7 +1544,7 @@ describe("Adapter smoke tests", () => {
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" adapters/swift/Sources/CliStyle/CliStyle.swift adapters/swift/Sources/CliStyle/Wrappers.swift adapters/swift/Sources/CliStyle/PlainText.swift "${swiftSourcePath}" && "${swiftBinaryPath}"`,
+						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}" && "${swiftBinaryPath}"`,
 					].join("\n"),
 				],
 				{
@@ -1596,7 +1596,7 @@ describe("Adapter smoke tests", () => {
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${binaryPath}" adapters/swift/Sources/CliStyle/CliStyle.swift adapters/swift/Sources/CliStyle/Wrappers.swift adapters/swift/Sources/CliStyle/PlainText.swift "${sourcePath}" && exec "${binaryPath}"`,
+						`swiftc -o "${binaryPath}" ${swiftAdapterShellSources} "${sourcePath}" && exec "${binaryPath}"`,
 					].join("\n"),
 				],
 				{
@@ -1655,7 +1655,7 @@ describe("Adapter smoke tests", () => {
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" adapters/swift/Sources/CliStyle/CliStyle.swift adapters/swift/Sources/CliStyle/Wrappers.swift adapters/swift/Sources/CliStyle/PlainText.swift "${swiftSourcePath}" && exec "${swiftBinaryPath}"`,
+						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}" && exec "${swiftBinaryPath}"`,
 					].join("\n"),
 				],
 				{ encoding: "utf8", input: JSON.stringify(helpContent), timeout: 30000 },
@@ -1686,7 +1686,7 @@ describe("Adapter smoke tests", () => {
 				[
 					"-c",
 					[
-						`swiftc -emit-library -emit-module -module-name CliStyle -emit-module-path "${modulePath}" -o "${libraryPath}" adapters/swift/Sources/CliStyle/CliStyle.swift adapters/swift/Sources/CliStyle/Wrappers.swift adapters/swift/Sources/CliStyle/PlainText.swift`,
+						`swiftc -emit-library -emit-module -module-name CliStyle -emit-module-path "${modulePath}" -o "${libraryPath}" ${swiftAdapterShellSources}`,
 						`cat > "${swiftSourcePath}" <<'SWIFT'`,
 						"import CliStyle",
 						"@main",
@@ -1746,7 +1746,7 @@ describe("Adapter smoke tests", () => {
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" adapters/swift/Sources/CliStyle/CliStyle.swift adapters/swift/Sources/CliStyle/Wrappers.swift adapters/swift/Sources/CliStyle/PlainText.swift "${swiftSourcePath}"`,
+						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}"`,
 					].join("\n"),
 				],
 				{
@@ -1867,7 +1867,7 @@ describe("Adapter smoke tests", () => {
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" adapters/swift/Sources/CliStyle/CliStyle.swift adapters/swift/Sources/CliStyle/Wrappers.swift adapters/swift/Sources/CliStyle/PlainText.swift "${swiftSourcePath}"`,
+						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}"`,
 					].join("\n"),
 				],
 				{
@@ -1942,7 +1942,7 @@ describe("Adapter smoke tests", () => {
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" adapters/swift/Sources/CliStyle/CliStyle.swift adapters/swift/Sources/CliStyle/Wrappers.swift adapters/swift/Sources/CliStyle/PlainText.swift "${swiftSourcePath}" && env -u NO_COLOR TERM=xterm-256color FORCE_COLOR=1 "${swiftBinaryPath}"`,
+						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}" && env -u NO_COLOR TERM=xterm-256color FORCE_COLOR=1 "${swiftBinaryPath}"`,
 					].join("\n"),
 				],
 				{
@@ -1992,7 +1992,7 @@ describe("Adapter smoke tests", () => {
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" adapters/swift/Sources/CliStyle/CliStyle.swift adapters/swift/Sources/CliStyle/Wrappers.swift adapters/swift/Sources/CliStyle/PlainText.swift "${swiftSourcePath}" && "${swiftBinaryPath}"`,
+						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}" && "${swiftBinaryPath}"`,
 					].join("\n"),
 				],
 				{
@@ -2080,7 +2080,7 @@ describe("Adapter smoke tests", () => {
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" adapters/swift/Sources/CliStyle/CliStyle.swift adapters/swift/Sources/CliStyle/Wrappers.swift adapters/swift/Sources/CliStyle/PlainText.swift "${swiftSourcePath}" && "${swiftBinaryPath}"`,
+						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}" && "${swiftBinaryPath}"`,
 					].join("\n"),
 				],
 				{
@@ -2162,8 +2162,6 @@ describe("Adapter smoke tests", () => {
 		const directory = mkdtempSync(join(tmpdir(), "cli-style-swift-layouts-"));
 		const sourcePath = join(directory, "runner.swift");
 		const binaryPath = join(directory, "runner");
-		const adapterPath = "adapters/swift/Sources/CliStyle";
-		const wrappersPath = join(adapterPath, "Wrappers.swift");
 
 		try {
 			writeFileSync(
@@ -2260,14 +2258,7 @@ struct Runner {
 			// Use the same adapter sources as the public Swift package.
 			const compilation = spawnSync(
 				"swiftc",
-				[
-					"-o",
-					binaryPath,
-					join(adapterPath, "CliStyle.swift"),
-					wrappersPath,
-					join(adapterPath, "PlainText.swift"),
-					sourcePath,
-				],
+				["-o", binaryPath, ...swiftAdapterSources, sourcePath],
 				{ encoding: "utf8", killSignal: "SIGKILL", timeout: 20_000 },
 			);
 
@@ -2285,7 +2276,7 @@ struct Runner {
 			expect(result.stderr).toBe("");
 
 			// Every new generated wrapper needs a call in this runner.
-			const wrapperSource = readFileSync(wrappersPath, "utf8");
+			const wrapperSource = readFileSync(swiftWrappersPath, "utf8");
 
 			const exportedNames = Array.from(
 				wrapperSource.matchAll(/\bpublic static func (\w+)\(/gu),
