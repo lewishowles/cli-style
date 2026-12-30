@@ -1,7 +1,7 @@
 import CoreFoundation
 import Foundation
 
-/// Render cli-style output in plain text when the command is missing.
+/// Render cli-style output in plain text when the command is missing or cannot start.
 enum PlainText {
 	/// The renderers that have their own plain layouts.
 	private static let layouts: [String: ([String: Any]) -> String] = [

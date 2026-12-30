@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -1281,6 +1281,123 @@ describe("Adapter smoke tests", () => {
 			expect(result.stdout).toContain(reason);
 		},
 	);
+
+	test("Swift adapter falls back when cli-style cannot start and reports rejected input", () => {
+		// Each launcher is executable but either cannot start or rejects the input.
+		const cases = [
+			{
+				failure: "missing interpreter via env",
+				script: "#!/usr/bin/env no-such-interpreter-xyz\n",
+				reason: "no-such-interpreter-xyz",
+			},
+			{
+				failure: "missing direct interpreter",
+				script: "#!/no-such-interpreter-xyz\n",
+			},
+			{
+				failure: "exit code 126",
+				script: "#!/bin/sh\nprintf 'Interpreter is not executable.\\n' >&2\nexit 126\n",
+				reason: "Interpreter is not executable.",
+				inputSizes: [0, 1_000_000],
+			},
+			{
+				failure: "exit code 127",
+				script: "#!/bin/sh\nexit 127\n",
+				reason: "cli-style render failed with exit code 127",
+			},
+			{
+				failure: "rejected input",
+				script: "#!/bin/sh\nprintf 'Invalid renderer input.\\n' >&2\nexit 1\n",
+				reason: "Invalid renderer input.",
+				inputSizes: [0, 1_000_000],
+				isRejected: true,
+			},
+		];
+
+		// Compile once so each case can run in its own process without paying for another build.
+		const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));
+		const swiftSourcePath = join(temporaryDirectory, "runner.swift");
+		const swiftBinaryPath = join(temporaryDirectory, "runner");
+		const commandPath = join(temporaryDirectory, "cli-style");
+		const adapterPath = "adapters/swift/Sources/CliStyle";
+
+		try {
+			writeFileSync(
+				swiftSourcePath,
+				[
+					"@main",
+					"struct Runner {",
+					"  static func main() throws {",
+					"    let arguments = CommandLine.arguments",
+					'    let options = CliStyleOptions(binary: arguments[1], throwsWhenMissing: arguments[3] == "true")',
+					'    let padding = String(repeating: "x", count: Int(arguments[2]) ?? 0)',
+					"    do {",
+					'      print(try CliStyle.render("status", data: ["type": "success", "label": "Build passed", "padding": padding], options: options))',
+					"    } catch CliStyleError.notFound(let message) {",
+					'      print("notFound: \\(message)")',
+					"    } catch CliStyleError.renderFailed(let message) {",
+					'      print("renderFailed: \\(message)")',
+					"    }",
+					"  }",
+					"}",
+				].join("\n"),
+			);
+
+			// Compile the same sources that Swift adapter users import.
+			const compilation = spawnSync(
+				"swiftc",
+				[
+					"-o",
+					swiftBinaryPath,
+					`${adapterPath}/CliStyle.swift`,
+					`${adapterPath}/Wrappers.swift`,
+					`${adapterPath}/PlainText.swift`,
+					swiftSourcePath,
+				],
+				{ encoding: "utf8", timeout: 60_000 },
+			);
+
+			expect(compilation.error).toBeUndefined();
+			expectSwiftCommandSuccess(compilation, "Swift early-exit runner compilation");
+
+			for (const { failure, inputSizes = [0], isRejected = false, reason, script } of cases) {
+				writeFileSync(commandPath, script, { mode: 0o700 });
+
+				for (const inputSize of inputSizes) {
+					for (const throwsWhenMissing of [false, true]) {
+						// Capture the runner separately so a fatal signal fails this case.
+						const result = spawnSync(
+							swiftBinaryPath,
+							[commandPath, String(inputSize), String(throwsWhenMissing)],
+							{ encoding: "utf8", timeout: 10_000 },
+						);
+
+						expect(result.error).toBeUndefined();
+						expectSwiftCommandSuccess(
+							result,
+							`Swift ${failure} with ${inputSize} bytes of padding and throwsWhenMissing=${throwsWhenMissing}`,
+						);
+						expect(result.stderr).toBe("");
+
+						if (isRejected) {
+							expect(result.stdout).toBe(`renderFailed: ${reason}\n`);
+						} else if (throwsWhenMissing) {
+							// Foundation's launch diagnostic varies by platform.
+							expect(result.stdout).toMatch(/^notFound: cli-style could not start\. .+\n$/u);
+
+							if (reason) {
+								expect(result.stdout).toContain(reason);
+							}
+						} else {
+							expect(result.stdout).toBe("OK Build passed\n");
+						}
+					}
+				}
+			}
+		} finally {
+			rmSync(temporaryDirectory, { force: true, recursive: true });
+		}
+	}, 90000);
 
 	test("Swift adapter renders through cli-style render", () => {
 		const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));

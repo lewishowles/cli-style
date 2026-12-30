@@ -317,7 +317,7 @@ print(try CliStyle.nextStepBlock(nextStep: "Update helpers scripts", reason: "Wr
 
 Convenience functions build the renderer payload internally, so callers pass plain Swift strings without hand-building JSON.
 
-Pass `binary:` in `CliStyleOptions` to specify the path to the `cli-style` command. If the command is missing, errors, help, hints and status lines appear in plain text. `span()` returns its text without styling. Other renderers show sorted fields with nested values on indented lines. Set `throwsWhenMissing: true` to throw `CliStyleError.notFound` instead.
+Pass `binary:` in `CliStyleOptions` to specify the path to the `cli-style` command. If the command is missing or cannot start, errors, help, hints and status lines appear in plain text. `span()` returns its text without styling. Other renderers show sorted fields with nested values on indented lines. Set `throwsWhenMissing: true` to throw `CliStyleError.notFound` instead.
 
 Use `CliStyle.render(_:data:options:)` for aggregate patterns or multi-item fields:
 
@@ -816,16 +816,16 @@ Run `cli-style render --help` for the options shared by the Bash rendering funct
 
 Swift options are passed via the `CliStyleOptions` struct:
 
-| Property            | Purpose                                                   |
-| ------------------- | --------------------------------------------------------- |
-| `binary`            | Path or command name for the `cli-style` binary.          |
-| `profile`           | Render with a named profile.                              |
-| `width`             | Override detected output width.                           |
-| `isPlain`           | Disable colour and Unicode decoration.                    |
-| `isNoColour`        | Disable ANSI colour.                                      |
-| `isNoUnicode`       | Use ASCII symbols.                                        |
-| `extraArgs`         | Extra CLI arguments to pass through.                      |
-| `throwsWhenMissing` | Throw `CliStyleError.notFound` if the command is missing. |
+| Property            | Purpose                                                                   |
+| ------------------- | ------------------------------------------------------------------------- |
+| `binary`            | Path or command name for the `cli-style` binary.                          |
+| `profile`           | Render with a named profile.                                              |
+| `width`             | Override detected output width.                                           |
+| `isPlain`           | Disable colour and Unicode decoration.                                    |
+| `isNoColour`        | Disable ANSI colour.                                                      |
+| `isNoUnicode`       | Use ASCII symbols.                                                        |
+| `extraArgs`         | Extra CLI arguments to pass through.                                      |
+| `throwsWhenMissing` | Throw `CliStyleError.notFound` if the command is missing or cannot start. |
 
 ## Profiles
 

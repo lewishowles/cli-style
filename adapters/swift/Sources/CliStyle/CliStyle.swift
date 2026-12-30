@@ -39,7 +39,7 @@ public struct CliStyleOptions {
 	// Additional arguments passed through to the binary.
 	public var extraArgs: [String] = []
 
-	/// Throw `CliStyleError.notFound` when the cli-style command is missing.
+	/// Throw `CliStyleError.notFound` when the cli-style command is missing or cannot start.
 	public var throwsWhenMissing: Bool = false
 
 	/**
@@ -66,18 +66,18 @@ public struct CliStyleOptions {
 	}
 }
 
-/// Render terminal output through the cli-style command, with plain text when the command is missing.
+/// Render terminal output through cli-style, with plain text when the command is missing or cannot start.
 public enum CliStyle {
 
-	/// Render a dictionary through `cli-style render` or return plain text when the command is missing.
+	/// Render a dictionary through `cli-style render` or return plain text when the command is unavailable.
 	///
 	/// - Parameter renderer: Stable renderer name accepted by `cli-style render`.
 	/// - Parameter data: JSON-serialisable renderer input.
 	/// - Parameter options: Render options including binary path and output flags.
-	/// - Returns: The rendered text. If the command is missing and the renderer has no plain
-	///   layout, returns indented field lines.
-	/// - Throws: `CliStyleError` if the command is missing and `options.throwsWhenMissing` is set,
-	///   the input is invalid, or rendering fails.
+	/// - Returns: The rendered text. If the command is missing or cannot start, renderers without
+	///   a plain layout return indented field lines.
+	/// - Throws: `CliStyleError.notFound` if the command is missing or cannot start and
+	///   `options.throwsWhenMissing` is set. Invalid input and other render failures also throw.
 	public static func render(
 		_ renderer: String,
 		data: [String: Any],
@@ -92,11 +92,7 @@ public enum CliStyle {
 		do {
 			resolvedBinary = try resolveBinary(options.binary)
 		} catch CliStyleError.notFound(let message) {
-			if options.throwsWhenMissing {
-				throw CliStyleError.notFound(message)
-			}
-
-			return PlainText.render(renderer, data: data)
+			return try renderWhenUnavailable(renderer, data: data, options: options, reason: message)
 		}
 
 		let jsonData: Data
@@ -146,10 +142,13 @@ public enum CliStyle {
 		do {
 			try process.run()
 		} catch {
-			throw CliStyleError.renderFailed("failed to launch cli-style: \(error.localizedDescription)")
+			return try renderWhenUnavailable(
+				renderer, data: data, options: options,
+				reason: "cli-style could not start. \(error.localizedDescription)"
+			)
 		}
 
-		stdinPipe.fileHandleForWriting.write(jsonData)
+		writeInput(jsonData, to: stdinPipe.fileHandleForWriting.fileDescriptor)
 		stdinPipe.fileHandleForWriting.closeFile()
 
 		process.waitUntilExit()
@@ -164,12 +163,75 @@ public enum CliStyle {
 				? "cli-style render failed with exit code \(process.terminationStatus)"
 				: stderrText
 
+			// Shells and launchers use these exit codes when they cannot invoke a command.
+			if process.terminationStatus == 126 || process.terminationStatus == 127 {
+				return try renderWhenUnavailable(
+					renderer, data: data, options: options, reason: "cli-style could not start. \(message)"
+				)
+			}
+
 			throw CliStyleError.renderFailed(message)
 		}
 
 		// Remove the command's newline and preserve any newlines from the renderer.
 		let renderedData = stdoutData.last == 0x0A ? stdoutData.dropLast() : stdoutData
 		return String(data: renderedData, encoding: .utf8) ?? ""
+	}
+
+	/// Render plain text or report why the command is unavailable, according to the caller's options.
+	///
+	/// - Parameter renderer: The renderer whose plain text is needed.
+	/// - Parameter data: The original input for the plain-text renderer.
+	/// - Parameter options: The caller's preference for unavailable commands.
+	/// - Parameter reason: The diagnostic to report when `throwsWhenMissing` is set.
+	/// - Returns: The renderer's plain-text output.
+	/// - Throws: `CliStyleError.notFound` with the reason if `options.throwsWhenMissing` is set.
+	private static func renderWhenUnavailable(
+		_ renderer: String, data: [String: Any], options: CliStyleOptions, reason: String
+	) throws -> String {
+		if options.throwsWhenMissing {
+			throw CliStyleError.notFound(reason)
+		}
+
+		return PlainText.render(renderer, data: data)
+	}
+
+	/// Send JSON to the command. If the write fails, the command's exit status decides the result.
+	///
+	/// - Parameter data: The serialised renderer input.
+	/// - Parameter descriptor: The write end of the command's stdin pipe.
+	private static func writeInput(_ data: Data, to descriptor: Int32) {
+		#if canImport(Darwin)
+			// Suppress SIGPIPE on this pipe so an early child exit cannot terminate the caller.
+			guard fcntl(descriptor, F_SETNOSIGPIPE, 1) == 0 else {
+				return
+			}
+		#endif
+
+		// Swift 5.9's default macOS target predates FileHandle.write(contentsOf:).
+		data.withUnsafeBytes { bytes in
+			// An empty buffer has no base address, so there is nothing to send.
+			guard let start = bytes.baseAddress else {
+				return
+			}
+
+			// Resume at the next byte after a partial write.
+			var offset = 0
+			while offset < bytes.count {
+				// A write can stop early when a signal interrupts it or the child exits.
+				let written = write(descriptor, start.advanced(by: offset), bytes.count - offset)
+				if written > 0 {
+					offset += written
+					continue
+				}
+
+				if written == -1 && errno == EINTR {
+					continue
+				}
+
+				return
+			}
+		}
 	}
 
 	/**
