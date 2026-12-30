@@ -762,7 +762,6 @@ describe("Adapter smoke tests", () => {
 					"print(status('success', 'Build passed', '184 tests', binary=missing_binary))",
 					"for kind in ['failed', 'info', 'partial', 'skipped', 'success', 'unchanged', 'unknown', 'warning', 'passed']:",
 					"    print(render('status', {'type': kind}, binary=missing_binary))",
-					"print(render('row', {'value': 'Ready', 'label': 'Build'}, binary=missing_binary))",
 					"try:",
 					"\trender('status', {}, binary=missing_binary, raise_on_missing=True)",
 					"except CliStyleNotFoundError as error:",
@@ -841,14 +840,118 @@ describe("Adapter smoke tests", () => {
 			"? Unknown",
 			"! Warning",
 			"? Unknown",
-			"label: Build",
-			"value: Ready",
 			"cli-style binary not found: /missing/cli-style",
 			"cli-style binary not found: /missing/cli-style",
 			"",
 		]);
 
 		expect(result.stderr).toBe("");
+	}, 30000);
+
+	test("Python adapter lays out rows, tables, lists and short labels when cli-style is missing", () => {
+		// Force the missing-command path through the public Python functions.
+		const result = spawnSync(
+			"python3",
+			[
+				"-c",
+				[
+					"from adapters.python import cli_style",
+					"options = {'binary': '/missing/cli-style', 'width': 20}",
+					"print(cli_style.row('Python', '3.12', **options))",
+					"print(cli_style.row('Build', 'Ready', result='success', label_width=10, separator=': ', **options))",
+					"print(cli_style.row('Check', 'one\\titem\\nnext', wrap=False, **options))",
+					"print(cli_style.row_group([",
+					"    {'label': '運', 'value': '3.12', 'result': 'success'},",
+					"    {'label': 'JavaScript', 'value': 'Bun', 'separator': ': '},",
+					"], label_width=12, separator=' | ', **options))",
+					"print(cli_style.row_group([{'label': 'Python', 'value': '3.12'}, {'label': 'JavaScript', 'value': 'Bun'}], **options))",
+					"columns = [",
+					"    {'key': 'name', 'label': 'Name'},",
+					"    {'key': 'state', 'label': 'State', 'maxWidth': 6, 'overflow': 'truncate'},",
+					"    {'key': 'owners', 'label': 'Owners'},",
+					"]",
+					"rows = [",
+					"    {'name': '運', 'state': 'awaiting approval', 'owners': ['a', 'b']},",
+					"    {'name': 'worker', 'state': None, 'owners': 'ops\\ndev'},",
+					"    {'name': 'api', 'owners': {'team': 'ops'}},",
+					"]",
+					"print(cli_style.table(columns, rows, **options))",
+					"print(cli_style.compact_data_table(columns[:1], rows[:1], 'One service', **options))",
+					"print(cli_style.bullet_list(['One', {'text': 'Two', 'items': [{'text': 'Nested', 'items': ['Deeper']}]}], **options))",
+					"print(cli_style.panel(['First', 'Second'], title='Notes', **options))",
+					"print(cli_style.quote_block(['Quoted text', 'Next line'], title='Source', **options))",
+					"print(cli_style.labelled_line('Path', '/tmp/x\\n/tmp/y', icon='>', wrap=False, **options))",
+					"print(cli_style.empty_state('No tasks', 'Try later.', **options))",
+					"print(cli_style.confirmation_result('confirmed', 'Delete', 'branch', 'Removed.', **options))",
+					"print(cli_style.chip('New', **options))",
+					"print(cli_style.span('hello', **options))",
+					"print(cli_style.render('divider', {'character': '=', 'dividerWidth': 12, 'label': 'Results'}, **options))",
+					"print(cli_style.step('Install', **options))",
+					"print(cli_style.step('Install', 'current', **options))",
+					"print(cli_style.step('Install', 'complete', **options))",
+					"print(cli_style.step('Install', 'unsupported', **options))",
+				].join("\n"),
+			],
+			{
+				encoding: "utf8",
+				killSignal: "SIGKILL",
+				timeout: pythonSpawnTimeout,
+			},
+		);
+
+		expect(result.error).toBeUndefined();
+		expect(result.status).toBe(0);
+		expect(result.stderr).toBe("");
+
+		expect(result.stdout.split("\n")).toEqual([
+			"Python  3.12",
+			"OK Build  : Ready",
+			"Check  one item",
+			"       next",
+			"OK 運        | 3.12",
+			"JavaScript  : Bun",
+			"Python      3.12",
+			"JavaScript  Bun",
+			"Name    State              Owners",
+			"------  -----------------  --------------",
+			"運      awaiting approval  a,b",
+			"worker                     ops",
+			"                           dev",
+			'api                        {"team":"ops"}',
+			"Data",
+			"One service",
+			"",
+			"Name",
+			"----",
+			"運",
+			"* One",
+			"* Two",
+			"  * Nested",
+			"    * Deeper",
+			"Notes",
+			"First",
+			"Second",
+			"Source",
+			"| Quoted text",
+			"| Next line",
+			"> Path: /tmp/x",
+			"        /tmp/y",
+			"- No tasks Try later.",
+			"Confirmation result",
+			"",
+			"OK Confirmed Delete - branch",
+			"",
+			"Detail",
+			"Removed.",
+			"[New]",
+			"hello",
+			"Results ====",
+			"- Install",
+			"... Install",
+			"OK Install",
+			"? Install",
+			"",
+		]);
 	}, 30000);
 
 	// An absent interpreter fails through either env or the operating system. A launcher can also exit 126.
@@ -882,7 +985,7 @@ describe("Adapter smoke tests", () => {
 						"import sys",
 						"from pathlib import Path",
 						"from tempfile import TemporaryDirectory",
-						"from adapters.python.cli_style import CliStyleNotFoundError, status",
+						"from adapters.python.cli_style import CliStyleNotFoundError, row, status",
 						"with TemporaryDirectory() as directory:",
 						"    # Use the default command name so PATH lookup finds the fixture.",
 						"    binary = Path(directory) / 'cli-style'",
@@ -890,6 +993,7 @@ describe("Adapter smoke tests", () => {
 						"    binary.chmod(0o700)",
 						"    os.environ['PATH'] = directory",
 						"    print(status('success', 'Build passed', '184 tests'))",
+						"    print(row('Build', 'Ready'))",
 						"    try:",
 						"        status('success', 'Build passed', '184 tests', raise_on_missing=True)",
 						"    except CliStyleNotFoundError as error:",
@@ -907,7 +1011,9 @@ describe("Adapter smoke tests", () => {
 			expect(result.error).toBeUndefined();
 			expect(result.status).toBe(0);
 			expect(result.stderr).toBe("");
-			expect(result.stdout).toStartWith("OK Build passed 184 tests\ncli-style could not start. ");
+			expect(result.stdout).toStartWith(
+				"OK Build passed 184 tests\nBuild  Ready\ncli-style could not start. ",
+			);
 			expect(result.stdout).toContain(reason);
 		},
 	);
