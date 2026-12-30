@@ -33,6 +33,7 @@ const swiftAdapterSources = [
 	join(swiftAdapterPath, "CliStyle.swift"),
 	swiftWrappersPath,
 	join(swiftAdapterPath, "PlainText.swift"),
+	join(swiftAdapterPath, "PlainTextDiff.swift"),
 	join(swiftAdapterPath, "PlainTextReports.swift"),
 	join(swiftAdapterPath, "PlainTextValues.swift"),
 ];
@@ -2169,6 +2170,50 @@ describe("Adapter smoke tests", () => {
 
 		// Keep a group per renderer so individual cases can be compared by index.
 		const plainLayoutCases = {
+			"diff-block": [
+				{
+					title: "Update catalogue",
+					path: "src/catalogue.js",
+					lines: [
+						{ type: "header", text: "Changes", oldLineNumber: 1234, newLineNumber: 5678 },
+						{ type: "context", text: "  open()", oldLineNumber: 9, newLineNumber: 9 },
+						{ type: "removed", text: "  close()", oldLineNumber: 10, newLineNumber: 12345 },
+						{ type: "added", text: "  save()", oldLineNumber: 67890, newLineNumber: 10 },
+						{ type: "added", text: "", newLineNumber: 11 },
+						{ type: "context", text: "  finish()", oldLineNumber: 11, newLineNumber: 12 },
+					],
+				},
+				{
+					title: "Partial diff",
+					lines: [
+						{ type: "removed", text: "old", oldLineNumber: 10 },
+						{ type: "added", text: "new" },
+					],
+				},
+				{ title: "Add entry", lines: [{ type: "added", text: "new", newLineNumber: 1 }] },
+				{ path: "src/catalogue.js", lines: [{ type: "removed", text: "old", oldLineNumber: 1 }] },
+				{ lines: [{ type: "added", text: "new", newLineNumber: 1 }] },
+				{ title: "Empty", path: "src/catalogue.js", lines: [] },
+				{ title: "Missing", path: "src/catalogue.js" },
+				{
+					lines: [
+						null,
+						"not a record",
+						{ type: "unknown", text: "skip" },
+						{ type: "removed", text: 5 },
+						{ type: "added", text: "keep", newLineNumber: 1 },
+					],
+				},
+				{ title: "Invalid entries", lines: [false, { type: "context", text: null }] },
+				...[0, -1, 1.5, true, "1"].map((newLineNumber) => ({
+					lines: [
+						{ type: "removed", text: "old", oldLineNumber: 1 },
+						{ type: "added", text: "new", newLineNumber },
+					],
+				})),
+				{ lines: [{ type: "context", text: "", oldLineNumber: 2, newLineNumber: 2 }] },
+				{ lines: [{ type: "header", text: "", oldLineNumber: 20, newLineNumber: 30 }] },
+			],
 			"command-result": [
 				{
 					title: "Save a book",

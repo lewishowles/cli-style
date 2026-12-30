@@ -167,10 +167,10 @@ extension PlainText {
 		])
 	}
 
-	/// Leave a blank line between the visible parts of the report.
+	/// Leave a blank line between the visible sections of a layout.
 	///
-	/// - Parameter sections: The title and sections, with absent sections represented by empty strings.
-	private static func report(_ sections: [String]) -> String {
+	/// - Parameter sections: The sections in display order, with an empty string for any absent section.
+	static func report(_ sections: [String]) -> String {
 		sections.filter { !$0.isEmpty }.joined(separator: "\n\n")
 	}
 
@@ -214,9 +214,9 @@ extension PlainText {
 
 	/// Show a whole number without a trailing decimal zero.
 	///
-	/// - Parameter value: The candidate exit code.
+	/// - Parameter value: A field that accepts a whole number.
 	/// - Returns: The number as text, or empty text for fractions, booleans, non-finite numbers and other types.
-	private static func wholeNumberText(_ value: Any?) -> String {
+	static func wholeNumberText(_ value: Any?) -> String {
 		// Foundation booleans can cast to numbers, including zero and one.
 		guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID()
 		else {

@@ -12,6 +12,7 @@ enum PlainText {
 		"compact-data-table": compactDataTable,
 		"confirmation-result": confirmationResult,
 		"diagnostic-report": diagnosticReport,
+		"diff-block": diffBlock,
 		"divider": divider,
 		"empty-state": emptyState,
 		"error-block": errorBlock,
