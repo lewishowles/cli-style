@@ -8,6 +8,8 @@ Provide a shared CLI style system for local tools, diagnostics, agent-facing rep
 
 This package is a standalone repo at `Repositories/Packages/cli-style`. Do not edit parent workspace or sibling package configuration unless the user separately approves that scope.
 
+Human using the tool: yes (2026-12-30)
+
 ## Functionality
 
 Planned functionality:

@@ -39,7 +39,7 @@ public struct CliStyleOptions {
 	// Additional arguments passed through to the binary.
 	public var extraArgs: [String] = []
 
-	// Throw when the cli-style binary cannot be found, instead of returning a plain-text rendering of the data.
+	/// Throw `CliStyleError.notFound` when the cli-style command is missing.
 	public var throwsWhenMissing: Bool = false
 
 	/**
@@ -66,22 +66,18 @@ public struct CliStyleOptions {
 	}
 }
 
-/**
- * Render caller data through the shared cli-style binary.
- */
+/// Render terminal output through the cli-style command, with plain text when the command is missing.
 public enum CliStyle {
 
-	/**
-	 Render a dictionary through `cli-style render`.
-
-	 When the binary cannot be found, return a plain-text rendering of the data instead, unless `options.throwsWhenMissing` is set.
-
-	 - parameter renderer: Stable renderer name accepted by `cli-style render`.
-	 - parameter data: JSON-serialisable renderer input.
-	 - parameter options: Render options including binary path and output flags.
-	 - returns: Rendered string output from cli-style.
-	 - throws: `CliStyleError` if the binary is missing and `options.throwsWhenMissing` is set, input is invalid, or rendering fails.
-	 */
+	/// Render a dictionary through `cli-style render` or return plain text when the command is missing.
+	///
+	/// - Parameter renderer: Stable renderer name accepted by `cli-style render`.
+	/// - Parameter data: JSON-serialisable renderer input.
+	/// - Parameter options: Render options including binary path and output flags.
+	/// - Returns: The rendered text. If the command is missing and the renderer has no plain
+	///   layout, returns indented field lines.
+	/// - Throws: `CliStyleError` if the command is missing and `options.throwsWhenMissing` is set,
+	///   the input is invalid, or rendering fails.
 	public static func render(
 		_ renderer: String,
 		data: [String: Any],
@@ -100,11 +96,7 @@ public enum CliStyle {
 				throw CliStyleError.notFound(message)
 			}
 
-			// Swift dictionaries have no order, so sort the keys to keep the output the same between runs.
-			return data
-				.sorted { $0.key < $1.key }
-				.map { "\($0.key): \(String(describing: $0.value))" }
-				.joined(separator: "\n")
+			return PlainText.render(renderer, data: data)
 		}
 
 		let jsonData: Data
