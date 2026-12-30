@@ -20,7 +20,7 @@ from cli_style import render
 print(render("status", {"type": "success", "label": "Build passed"}))
 ```
 
-If the `cli-style` command is missing or cannot start, most functions return readable plain text. Reports, diffs, progress bars, step sequences and charts still return sorted `key: value` lines. This also applies when you call these renderers through `render()`. Pass `raise_on_missing=True` to raise `CliStyleNotFoundError` instead. When the command cannot start, the error includes the reason. A command that starts and rejects the request raises `CliStyleRenderError`.
+If the `cli-style` command is missing or cannot start, the rendering functions return readable plain text. Sparklines show only the latest, minimum and maximum values. The same layouts apply when you call a renderer through `render()`. Pass `raise_on_missing=True` to raise `CliStyleNotFoundError` instead. When the command cannot start, the error includes the reason. A command that starts and rejects the request raises `CliStyleRenderError`.
 
 Use `row()` for one labelled value or `row_group()` to align several values. Both accept `wrap=False` to keep values on one line and `wrap_width` to set the width used when wrapping. `row_group()` also accepts `label_colour`, `value_colour`, and `separator` as defaults for its rows:
 

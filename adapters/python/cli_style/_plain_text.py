@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from itertools import zip_longest
 from json import dumps
+from math import floor, isfinite
 from typing import Any
 from unicodedata import category, east_asian_width
 
@@ -30,6 +31,12 @@ _CONFIRMATION_TOKENS = {
 # Steps can name a position or fall through to an ordinary result.
 _STEP_MARKERS = {"complete": "OK", "current": "...", "pending": "-"}
 
+# The transcript uses these names inside its speaker labels.
+_TRANSCRIPT_ROLES = {"agent": "Agent", "system": "System", "tool": "Tool", "user": "User"}
+
+# Diff markers distinguish changes even when no gutter is available.
+_DIFF_PREFIXES = {"added": "+ ", "context": "  ", "header": "@@ ", "removed": "- "}
+
 
 def render_plain_text(renderer: str, data: dict[str, Any]) -> str:
 	"""Return the plain layout for a command that is missing or cannot start.
@@ -47,7 +54,8 @@ def render_plain_text(renderer: str, data: dict[str, Any]) -> str:
 		return layout(data)
 
 	return "\n".join(
-		f"{key}: {value}" for key, value in sorted(data.items(), key=lambda item: str(item[0]))
+		f"{key}: {_plain_value(value)}"
+		for key, value in sorted(data.items(), key=lambda item: str(item[0]))
 	)
 
 
@@ -628,6 +636,572 @@ def _step(data: dict[str, Any]) -> str:
 	return f"{marker} {_plain_value(data.get('label'))}"
 
 
+def _agent_transcript(data: dict[str, Any]) -> str:
+	"""Show each speaker beside or above their contribution.
+
+	Args:
+		data: The optional title and entries with role, name and content.
+
+	Returns:
+		The title and each usable entry, separated by blank lines.
+	"""
+	# Each speaker gets a separate block.
+	entries = [_transcript_entry(entry) for entry in _records(data.get("entries"))]
+
+	return _report(_text(data.get("title")) or "Agent transcript", *entries)
+
+
+def _transcript_entry(entry: dict[str, Any]) -> str:
+	"""Label one contribution and indent its content when it spans lines.
+
+	Args:
+		entry: The speaker and their contribution as text or lines.
+
+	Returns:
+		The contribution with its speaker label, or empty text without content.
+	"""
+	# Blank lines do not count towards the contribution's length.
+	content = entry.get("content")
+	# A single string can supply multiple lines.
+	lines = _strings(content.split("\n") if isinstance(content, str) else content)
+	if not lines:
+		return ""
+
+	# Unknown roles still identify the contribution as coming from a participant.
+	role = _TRANSCRIPT_ROLES.get(_text(entry.get("role")), "Participant")
+	# A name distinguishes speakers with the same role.
+	name = _text(entry.get("name"))
+	# The same chip layout applies to single-line and multiline contributions.
+	label = _chip({"label": f"{role}: {name}" if name else role})
+	if len(lines) == 1:
+		return f"{label} {lines[0]}"
+
+	return "\n".join([label, *(f"  {line}" for line in lines)])
+
+
+def _audit_finding(data: dict[str, Any]) -> str:
+	"""Show a finding with its location, evidence and recommendation.
+
+	Args:
+		data: The finding, result type, and optional supporting information.
+
+	Returns:
+		The finding with only the supporting sections that have content.
+	"""
+	# The source location is a row between the status and the sections.
+	location = _text(data.get("location"))
+
+	return _report(
+		_text(data.get("title")) or "Audit finding",
+		_status({"type": data.get("result"), "detail": _text(data.get("finding"))}),
+		_row({"label": "Location", "value": location}) if location else "",
+		("Evidence", _bullet_list({"items": _strings(data.get("evidence"))})),
+		("Recommendation", _text(data.get("recommendation"))),
+		("References", _bullet_list({"items": _strings(data.get("references"))})),
+	)
+
+
+def _command_result(data: dict[str, Any]) -> str:
+	"""Show a command's outcome with aligned command metadata.
+
+	Args:
+		data: The result, summary, and optional command, exit code, duration and details.
+
+	Returns:
+		The result and each available part of the command report.
+	"""
+	# Exit code zero is a valid entry, including when supplied as a float.
+	exit_code = data.get("exitCode")
+	# These labels share a value column in the command's plain output.
+	metadata = [
+		("Command", _text(data.get("command"))),
+		("Exit code", _whole_number(exit_code)),
+		("Duration", _text(data.get("duration"))),
+	]
+	# Omit rows without values before padding the labels.
+	rows = "\n".join(
+		_row({"label": label, "value": value, "labelWidth": 9})
+		for label, value in metadata
+		if value
+	)
+
+	return _report(
+		_text(data.get("title")) or "Command result",
+		_status({"type": data.get("result"), "detail": _text(data.get("summary"))}),
+		rows,
+		("Details", _bullet_list({"items": _strings(data.get("details"))})),
+	)
+
+
+def _diagnostic_report(data: dict[str, Any]) -> str:
+	"""Group checks, findings, skipped checks and actions under their headings.
+
+	Args:
+		data: The optional report title and entries for each section.
+
+	Returns:
+		The title and any non-empty sections in report order.
+	"""
+	# Checks and findings keep their own result types.
+	checks = [
+		_status(
+			{
+				"type": check.get("result"),
+				"detail": _report_detail(check["name"], check.get("detail")),
+			}
+		)
+		for check in _records(data.get("checks"))
+		if _text(check.get("name"))
+	]
+	# A finding already contains its full description.
+	findings = [
+		_status({"type": finding.get("result"), "detail": finding["message"]})
+		for finding in _records(data.get("findings"))
+		if _text(finding.get("message"))
+	]
+	# Skipped checks share a marker and may include an explanation.
+	skipped = [
+		_status({"type": "skipped", "detail": _report_detail(check["name"], check.get("reason"))})
+		for check in _records(data.get("skippedChecks"))
+		if _text(check.get("name"))
+	]
+	# Number the usable actions in their original order.
+	actions = [
+		f"{index}. {action}"
+		for index, action in enumerate(_strings(data.get("nextActions")), start=1)
+	]
+
+	return _report(
+		_text(data.get("title")) or "Diagnostic report",
+		("Checks", "\n".join(checks)),
+		("Findings", "\n".join(findings)),
+		("Skipped checks", "\n".join(skipped)),
+		("Next actions", "\n".join(actions)),
+	)
+
+
+def _next_step_block(data: dict[str, Any]) -> str:
+	"""Show the next action, its reason and any commands or alternatives.
+
+	Args:
+		data: The optional title, next action, reason, commands and alternatives.
+
+	Returns:
+		The title and the parts that have content.
+	"""
+	# The action stands apart from the supporting sections.
+	next_action = _text(data.get("next"))
+	# Prefix each suggested shell command with a prompt.
+	commands = "\n".join(f"$ {command}" for command in _strings(data.get("commands")))
+
+	return _report(
+		_text(data.get("title")) or "Next step",
+		_row({"label": "Next", "value": next_action}) if next_action else "",
+		("Why", _text(data.get("reason"))),
+		("Commands", commands),
+		("Alternatives", _bullet_list({"items": _strings(data.get("alternatives"))})),
+	)
+
+
+def _task_summary(data: dict[str, Any]) -> str:
+	"""Show a task result and what is completed or still remaining.
+
+	Args:
+		data: The result, task name, summary and optional lists.
+
+	Returns:
+		The title, marked result and any non-empty lists.
+	"""
+	# Keep the task name and summary on the same status line.
+	detail = _report_detail(data.get("task"), data.get("summary"))
+
+	return _report(
+		_text(data.get("title")) or "Task summary",
+		_status({"type": data.get("result"), "detail": detail}),
+		("Completed", _bullet_list({"items": _strings(data.get("completed"))})),
+		("Remaining", _bullet_list({"items": _strings(data.get("remaining"))})),
+	)
+
+
+def _report(title: str, *sections: str | tuple[str, str]) -> str:
+	"""Separate report sections with blank lines and omit empty sections.
+
+	Args:
+		title: The report title, if present.
+		sections: Unheaded text or pairs of a heading and its content.
+
+	Returns:
+		The title and any sections with content.
+	"""
+	# Collect the title and each section in display order.
+	parts = [title] if title else []
+
+	for section in sections:
+		if isinstance(section, str):
+			if section:
+				parts.append(section)
+		else:
+			heading, content = section
+			# A heading only appears when its section has content.
+			if content:
+				parts.append(f"{heading}\n{content}")
+
+	return "\n\n".join(parts)
+
+
+def _report_detail(label: Any, detail: Any) -> str:
+	"""Join a report item's name and detail with the plain separator.
+
+	Args:
+		label: The item name, when supplied as text.
+		detail: The supporting text, when supplied.
+
+	Returns:
+		The visible parts of the description.
+	"""
+	return " - ".join(part for part in (_text(label), _text(detail)) if part)
+
+
+def _diff_block(data: dict[str, Any]) -> str:
+	"""Show marked diff lines and any available file and change information.
+
+	Args:
+		data: The diff lines and optional title and path.
+
+	Returns:
+		The diff, with a line number gutter when each change can be located.
+	"""
+	# Only recognised line types with text can appear in the diff.
+	lines = [
+		line
+		for line in _records(data.get("lines"))
+		if _text(line.get("type")) in _DIFF_PREFIXES and isinstance(line.get("text"), str)
+	]
+	if not lines:
+		return ""
+
+	# A gutter needs line numbers for every code line.
+	width = _diff_gutter_width(lines)
+	# Keep the caller's line order and indentation.
+	body = "\n".join(_diff_line(line, width) for line in lines)
+	# The first available heading carries the change counts.
+	title = _text(data.get("title"))
+	# The path identifies the file even when there is a custom title.
+	path = _text(data.get("path"))
+	# Count additions and removals for the summary.
+	added = sum(line["type"] == "added" for line in lines)
+	removed = sum(line["type"] == "removed" for line in lines)
+	# Only show the summary when the diff has a gutter and contains changes.
+	summary = f"(+{added} -{removed})" if width and (added or removed) else ""
+
+	if path:
+		path = f"Path: {path}"
+	if title:
+		return _report(" ".join(part for part in (title, summary) if part), path, body)
+
+	return _report(" ".join(part for part in (path, summary) if part), body)
+
+
+def _diff_gutter_width(lines: list[dict[str, Any]]) -> int:
+	"""Measure the gutter only when every code line supplies its required numbers.
+
+	Args:
+		lines: Valid diff lines, including any headers.
+
+	Returns:
+		The number of columns per line number, or zero for an unnumbered diff.
+	"""
+	# Track the widest line number found so far. Zero means no gutter.
+	width = 0
+
+	for line in lines:
+		# Headers do not need to point to code.
+		line_type = line["type"]
+		if line_type == "header":
+			continue
+
+		# A removed line needs an old number, and an added line needs a new one.
+		old = _diff_number(line.get("oldLineNumber"))
+		new = _diff_number(line.get("newLineNumber"))
+		if (line_type != "added" and not old) or (line_type != "removed" and not new):
+			return 0
+
+		width = max(
+			width,
+			len(old) if line_type != "added" else 0,
+			len(new) if line_type != "removed" else 0,
+		)
+
+	return width
+
+
+def _diff_line(line: dict[str, Any], width: int) -> str:
+	"""Place the relevant line numbers before the change marker and text.
+
+	Args:
+		line: The line's type, text and optional line numbers.
+		width: The gutter column width, or zero for no gutter.
+
+	Returns:
+		The marked diff line, with an aligned gutter if present.
+	"""
+	# Keep the prefix even for an empty line.
+	line_type = line["type"]
+	# The marker separates the diff text from any line numbers.
+	text = _DIFF_PREFIXES[line_type] + line["text"]
+	if not width:
+		return text
+
+	# Added lines have no old position.
+	old = "" if line_type == "added" else _diff_number(line.get("oldLineNumber"))
+	# Removed lines have no new position.
+	new = "" if line_type == "removed" else _diff_number(line.get("newLineNumber"))
+	if line_type == "context" and new == old:
+		new = ""
+
+	return f"{old:>{width}} {new:>{width}} {text}"
+
+
+def _diff_number(value: Any) -> str:
+	"""Return the text for a positive diff line number.
+
+	Args:
+		value: A line number from the old or new file.
+
+	Returns:
+		The number, or empty text for an unusable line number.
+	"""
+	return _whole_number(value) if _is_number(value) and value > 0 else ""
+
+
+def _progress_bar(data: dict[str, Any]) -> str:
+	"""Show an ASCII progress bar beside its percentage and count.
+
+	Args:
+		data: The current value, maximum and optional bar width.
+
+	Returns:
+		The bar with its fill clamped to the displayed range.
+	"""
+	# The denominator must be positive to define a progress range.
+	maximum = data.get("max")
+	if not _is_number(maximum) or maximum <= 0:
+		maximum = 100
+
+	# The printed count still shows the original value outside the range.
+	value = data.get("value")
+	if not _is_number(value):
+		value = 0
+
+	# Clamp the visual fill and percentage together.
+	ratio = min(max(value / maximum, 0), 1)
+	# The bar always has at least one column.
+	width = _bar_width(data.get("barWidth"))
+	# Round the fill and percentage independently using the command's rounding rule.
+	filled = _round_half_up(width * ratio)
+	percentage = _round_half_up(ratio * 100)
+	# Dashes fill the unused columns.
+	bar = "#" * filled + "-" * (width - filled)
+
+	return f"[{bar}] {percentage}% ({_number_text(value)}/{_number_text(maximum)})"
+
+
+def _step_progress(data: dict[str, Any]) -> str:
+	"""Show the position and state of every named step.
+
+	Args:
+		data: The labels and the zero-based index of the current step.
+
+	Returns:
+		The numbered steps, or empty text when no steps have labels.
+	"""
+	# Empty labels do not count towards the position or total.
+	steps = _strings(data.get("steps"))
+	# Clamp the current index to the steps that can be shown.
+	requested = data.get("current")
+	current = min(max(floor(requested), 0), len(steps) - 1) if _is_number(requested) else 0
+	# Each step uses the same markers as a standalone step.
+	lines = []
+
+	for index, label in enumerate(steps):
+		# The selected step separates complete steps from pending ones.
+		state = "pending"
+		if index < current:
+			state = "complete"
+		elif index == current:
+			state = "current"
+
+		lines.append(f"{index + 1}/{len(steps)} " + _step({"label": label, "state": state}))
+
+	return "\n".join(lines)
+
+
+def _bar_chart(data: dict[str, Any]) -> str:
+	"""Align chart labels and show each signed value beside its bar.
+
+	Args:
+		data: The rows with labels and values, and the optional bar width.
+
+	Returns:
+		The chart, or empty text when there are no usable rows.
+	"""
+	# Use the same tab spacing as rows and tables.
+	rows = [
+		(row["label"].expandtabs(4), row["value"])
+		for row in _records(data.get("rows"))
+		if _text(row.get("label")) and _is_number(row.get("value"))
+	]
+	if not rows:
+		return ""
+
+	# The widest label sets the column where all bars start.
+	label_width = max(_display_width(label) for label, _ in rows)
+	# Negative values use the same scale as positive values. Zero needs no bar.
+	maximum = max(1, max(abs(value) for _, value in rows))
+	# Pad the shorter bars so the numeric values share a column.
+	width = _bar_width(data.get("barWidth"))
+	# Each row retains its original sign in the numeric text.
+	lines = []
+
+	for label, value in rows:
+		# Bar length represents the magnitude of the value.
+		filled = _round_half_up((abs(value) / maximum) * width)
+		# The remainder keeps the number aligned with the other rows.
+		bar = ("#" * filled).ljust(width)
+		lines.append(f"{_pad(label, label_width)}  {bar} {_number_text(value)}")
+
+	return "\n".join(lines)
+
+
+def _sparkline(data: dict[str, Any]) -> str:
+	"""Summarise a numeric trend with its latest, minimum and maximum values.
+
+	Args:
+		data: The values in time order and an optional label.
+
+	Returns:
+		The numeric summary, or empty text if any value is unusable.
+	"""
+	# A trend needs at least one value, and every value must be numeric.
+	values = data.get("values")
+	if not isinstance(values, (list, tuple)) or not values or not all(map(_is_number, values)):
+		return ""
+
+	# The label identifies the trend when the caller supplies one.
+	label = _text(data.get("label"))
+	# Use the full series for the extrema.
+	latest = _number_text(values[-1])
+	minimum = _number_text(min(values))
+	maximum = _number_text(max(values))
+	# The numbers stand on their own when there is no label.
+	summary = f"latest={latest} min={minimum} max={maximum}"
+
+	return f"{label}: {summary}" if label else summary
+
+
+def _bar_width(value: Any) -> int:
+	"""Choose a positive column count for either kind of bar.
+
+	Args:
+		value: The requested width, if supplied.
+
+	Returns:
+		The width rounded down and clamped to one, or the command's default of 20.
+	"""
+	return max(floor(value), 1) if _is_number(value) else 20
+
+
+def _round_half_up(value: float) -> int:
+	"""Round a non-negative count using the command's Math.round convention.
+
+	Args:
+		value: The calculated percentage or bar length.
+
+	Returns:
+		The nearest integer, rounding halves towards the larger integer.
+	"""
+	# Compare the fraction directly so adding 0.5 cannot round it prematurely.
+	lower = floor(value)
+
+	return lower + (value - lower >= 0.5)
+
+
+def _is_number(value: Any) -> bool:
+	"""Check whether a value supplies a finite JSON number.
+
+	Args:
+		value: A potential numeric field.
+
+	Returns:
+		Whether the value is numeric and usable for calculations.
+	"""
+	return type(value) in (int, float) and isfinite(value)
+
+
+def _whole_number(value: Any) -> str:
+	"""Format an integer field, including a float with no fractional part.
+
+	Args:
+		value: A candidate numeric field.
+
+	Returns:
+		The integer as text or empty text for other values.
+	"""
+	return _number_text(value) if _is_number(value) and value == floor(value) else ""
+
+
+def _number_text(value: float) -> str:
+	"""Show a number without a trailing ".0".
+
+	Args:
+		value: A number to display.
+
+	Returns:
+		The number as text.
+	"""
+	return str(value).removesuffix(".0")
+
+
+def _text(value: Any) -> str:
+	"""Use a report field only when it contains text.
+
+	Args:
+		value: A potential title, label or description.
+
+	Returns:
+		The string as supplied, or empty text for any other type.
+	"""
+	return value if isinstance(value, str) else ""
+
+
+def _strings(values: Any) -> list[str]:
+	"""Keep the non-empty text entries in an array in order.
+
+	Args:
+		values: The potential list of text entries.
+
+	Returns:
+		The usable strings, or an empty list.
+	"""
+	return [value for value in values if _text(value)] if isinstance(values, (list, tuple)) else []
+
+
+def _records(values: Any) -> list[dict[str, Any]]:
+	"""Keep the records in an array in order.
+
+	Args:
+		values: The potential list of records.
+
+	Returns:
+		The dictionaries that can supply named fields.
+	"""
+	return (
+		[value for value in values if isinstance(value, dict)]
+		if isinstance(values, (list, tuple))
+		else []
+	)
+
+
 def _result_marker(state: str) -> str:
 	"""Look up the shared ASCII result marker for a state.
 
@@ -661,22 +1235,33 @@ def _plain_value(value: Any) -> str:
 
 # Each renderer with a plain layout has one entry, after its function is defined.
 _LAYOUTS = {
+	"agent-transcript": _agent_transcript,
+	"audit-finding": _audit_finding,
+	"bar-chart": _bar_chart,
 	"bullet-list": _bullet_list,
 	"chip": _chip,
+	"command-result": _command_result,
 	"compact-data-table": _compact_data_table,
 	"confirmation-result": _confirmation_result,
+	"diagnostic-report": _diagnostic_report,
+	"diff-block": _diff_block,
 	"divider": _divider,
 	"empty-state": _empty_state,
 	"error-block": _error_block,
 	"help": _help,
 	"hint": _hint,
 	"labelled-line": _labelled_line,
+	"next-step-block": _next_step_block,
 	"panel": _panel,
+	"progress-bar": _progress_bar,
 	"quote-block": _quote_block,
 	"row": _row,
 	"row-group": _row_group,
 	"span": _span,
+	"sparkline": _sparkline,
 	"status": _status,
 	"step": _step,
+	"step-progress": _step_progress,
 	"table": _table,
+	"task-summary": _task_summary,
 }

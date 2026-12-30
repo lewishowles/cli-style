@@ -48,6 +48,37 @@ const helpContent = {
 };
 
 /**
+ * Run a Python fallback fixture with a missing command and forced colour.
+ *
+ * @param  {string[]}  source
+ *     Python lines that print one JSON result.
+ * @returns  {*}
+ *     The decoded fixture output.
+ */
+function runPythonFallback(source) {
+	// The missing command path is absolute so it bypasses PATH lookup.
+	const script = [
+		"import json",
+		"from adapters.python import cli_style",
+		"missing = {'binary': '/missing/cli-style'}",
+		...source,
+	].join("\n");
+
+	// Capture stderr separately so unexpected diagnostics fail the fixture.
+	const result = spawnSync("python3", ["-c", script], {
+		encoding: "utf8",
+		env: forcedColourEnv,
+		timeout: pythonSpawnTimeout,
+	});
+
+	expect(result.error).toBeUndefined();
+	expect(result.stderr).toBe("");
+	expect(result.status).toBe(0);
+
+	return JSON.parse(result.stdout);
+}
+
+/**
  * Run a Python status render with optional terminal and environment inputs.
  *
  * @param  {object}  options
@@ -952,6 +983,239 @@ describe("Adapter smoke tests", () => {
 			"? Install",
 			"",
 		]);
+	}, 30000);
+
+	test("Python adapter lays out reports, diffs, progress and charts when cli-style is missing", () => {
+		// Include a numbered diff and half increments in both kinds of bar.
+		const output = runPythonFallback([
+			"output = [",
+			"    cli_style.agent_transcript([{'role': 'user', 'name': 'Sam', 'content': 'Run checks'}, {'role': 'tool', 'content': ['Started', 'Finished']}], **missing),",
+			"    cli_style.audit_finding('warning', 'Button label is vague', 'src/App.vue:42', 'Name the action', 'Found Continue', 'WCAG 2.4.6', **missing),",
+			"    cli_style.command_result('success', 'Tests passed', 'bun test', 0, '1.2s', '184 tests', **missing),",
+			"    cli_style.diagnostic_report(checks=[{'name': 'Bun', 'result': 'success', 'detail': 'Found'}], findings=[{'result': 'warning', 'message': 'Check labels'}], skipped_checks=[{'name': 'Browser', 'reason': 'Unavailable'}], next_actions=['Run the checks', 'Review the results'], **missing),",
+			"    cli_style.next_step_block('Run checks', 'The build changed', 'bun test', 'Review logs', **missing),",
+			"    cli_style.task_summary('partial', 'Adopt cli-style', 'Bash wrappers added', 'Updated adapter', 'Update scripts', **missing),",
+			"    cli_style.diff_block([{'type': 'header', 'text': 'Changes'}, {'type': 'context', 'text': 'same', 'oldLineNumber': 9, 'newLineNumber': 9}, {'type': 'removed', 'text': 'old', 'oldLineNumber': 10}, {'type': 'added', 'text': 'new', 'newLineNumber': 10}], 'src/app.js', 'Update', **missing),",
+			"    cli_style.diff_block([{'type': 'removed', 'text': 'old', 'oldLineNumber': 10}, {'type': 'added', 'text': 'new'}], 'src/app.js', **missing),",
+			"    cli_style.progress_bar(8, 1, 4, **missing),",
+			"    cli_style.step_progress(1, ['Read', '', 'Write', 'Review'], **missing),",
+			"    cli_style.bar_chart([{'label': 'Wide', 'value': 8}, {'label': 'N', 'value': -1}, {'label': 'None', 'value': 0}], 4, **missing),",
+			"    cli_style.sparkline([3, 9, 4], label='Builds', width=1, **missing),",
+			"    cli_style.sparkline([1.5, 4.0], **missing),",
+			"    cli_style.sparkline([], **missing),",
+			"    cli_style.sparkline([1, True], **missing),",
+			"]",
+			"print(json.dumps(output))",
+		]);
+
+		expect(output).toEqual([
+			[
+				"Agent transcript",
+				"",
+				"[User: Sam] Run checks",
+				"",
+				"[Tool]",
+				"  Started",
+				"  Finished",
+			].join("\n"),
+			[
+				"Audit finding",
+				"",
+				"! Warning Button label is vague",
+				"",
+				"Location  src/App.vue:42",
+				"",
+				"Evidence",
+				"* Found Continue",
+				"",
+				"Recommendation",
+				"Name the action",
+				"",
+				"References",
+				"* WCAG 2.4.6",
+			].join("\n"),
+			[
+				"Command result",
+				"",
+				"OK Success Tests passed",
+				"",
+				"Command    bun test",
+				"Exit code  0",
+				"Duration   1.2s",
+				"",
+				"Details",
+				"* 184 tests",
+			].join("\n"),
+			[
+				"Diagnostic report",
+				"",
+				"Checks",
+				"OK Success Bun - Found",
+				"",
+				"Findings",
+				"! Warning Check labels",
+				"",
+				"Skipped checks",
+				"- Skipped Browser - Unavailable",
+				"",
+				"Next actions",
+				"1. Run the checks",
+				"2. Review the results",
+			].join("\n"),
+			[
+				"Next step",
+				"",
+				"Next  Run checks",
+				"",
+				"Why",
+				"The build changed",
+				"",
+				"Commands",
+				"$ bun test",
+				"",
+				"Alternatives",
+				"* Review logs",
+			].join("\n"),
+			[
+				"Task summary",
+				"",
+				"! Partial Adopt cli-style - Bash wrappers added",
+				"",
+				"Completed",
+				"* Updated adapter",
+				"",
+				"Remaining",
+				"* Update scripts",
+			].join("\n"),
+			[
+				"Update (+1 -1)",
+				"",
+				"Path: src/app.js",
+				"",
+				"      @@ Changes",
+				" 9      same",
+				"10    - old",
+				"   10 + new",
+			].join("\n"),
+			["Path: src/app.js", "", "- old", "+ new"].join("\n"),
+			"[#---] 13% (1/8)",
+			["1/3 OK Read", "2/3 ... Write", "3/3 - Review"].join("\n"),
+			["Wide  #### 8", "N     #    -1", "None       0"].join("\n"),
+			"Builds: latest=4 min=3 max=9",
+			"latest=4 min=1.5 max=4",
+			"",
+			"",
+		]);
+	}, 30000);
+
+	test("Every exported Python renderer uses a plain layout when cli-style is missing", () => {
+		// Derive the renderer names from the public package so an added export needs a fixture.
+		const output = runPythonFallback([
+			"from adapters.python.cli_style._plain_text import _LAYOUTS",
+			"fixtures = {",
+			"    'agent_transcript': ([{'role': 'user', 'content': 'Run checks'}],),",
+			"    'audit_finding': ('warning', 'Check labels'),",
+			"    'bar_chart': ([{'label': 'Builds', 'value': 4}],),",
+			"    'bullet_list': ([{'text': 'Build'}],),",
+			"    'chip': ('Ready',),",
+			"    'command_result': ('success', 'Tests passed'),",
+			"    'compact_data_table': ([{'key': 'tool', 'label': 'Tool'}], [{'tool': 'Bun'}]),",
+			"    'confirmation_result': ('confirmed', 'Publish release'),",
+			"    'diagnostic_report': (),",
+			"    'diff_block': ([{'type': 'added', 'text': 'new'}],),",
+			"    'divider': (),",
+			"    'empty_state': (),",
+			"    'error_block': ('Failed', ['Check logs']),",
+			"    'help': ('project-tool',),",
+			"    'hint': ('Check logs',),",
+			"    'labelled_line': ('Build', 'Ready'),",
+			"    'next_step_block': ('Run checks',),",
+			"    'panel': (['Ready'],),",
+			"    'progress_bar': (),",
+			"    'quote_block': (['Ready'],),",
+			"    'row': ('Tool', 'Bun'),",
+			"    'row_group': ([{'label': 'Tool', 'value': 'Bun'}],),",
+			"    'sparkline': ([3, 9, 4],),",
+			"    'span': ('Ready',),",
+			"    'status': ('warning',),",
+			"    'step': ('Build',),",
+			"    'step_progress': (0, ['Build']),",
+			"    'table': ([{'key': 'tool', 'label': 'Tool'}], [{'tool': 'Bun'}]),",
+			"    'task_summary': ('partial', 'Run checks'),",
+			"}",
+			"excluded = {'CliStyleError', 'CliStyleNotFoundError', 'CliStyleRenderError', 'render', 'resolve_binary'}",
+			"renderers = set(cli_style.__all__) - excluded",
+			"assert renderers == fixtures.keys(), sorted(renderers ^ fixtures.keys())",
+			"output = {}",
+			"for name in sorted(renderers):",
+			"    assert name.replace('_', '-') in _LAYOUTS, name",
+			"    output[name] = getattr(cli_style, name)(*fixtures[name], **missing)",
+			"print(json.dumps(output))",
+		]);
+
+		// Python repr uses single quotes in these list and dictionary fixtures.
+		const pythonCollection = /\[(?:'|\{)|\{'/u;
+
+		for (const [renderer, rendered] of Object.entries(output)) {
+			expect(typeof rendered, renderer).toBe("string");
+			expect(rendered.trim(), renderer).not.toBe("");
+			expect(rendered, renderer).not.toMatch(pythonCollection);
+			expect(rendered, renderer).toBe(stripAnsi(rendered));
+		}
+	}, 30000);
+
+	test("Python fallback shares markers, labels and report sections with cli-style --plain", () => {
+		// Supply content for each report section so its heading appears in both outputs.
+		const output = runPythonFallback([
+			"command = {'binary': './bin/cli-style.js', 'plain': True}",
+			"statuses = 'failed info partial skipped success unchanged unknown warning'.split()",
+			"confirmations = 'cancelled confirmed declined failed unknown'.split()",
+			"steps = 'complete current pending'.split()",
+			"cases = [(cli_style.status, (state,)) for state in statuses]",
+			"cases.extend((cli_style.confirmation_result, (state, '')) for state in confirmations)",
+			"cases.extend((cli_style.step, ('Build', state)) for state in steps)",
+			"cases.extend([",
+			"    (cli_style.agent_transcript, ([",
+			"        {'role': role, 'content': 'Run checks'}",
+			"        for role in ('agent', 'system', 'tool', 'user', 'observer')",
+			"    ],)),",
+			"    (cli_style.audit_finding, ('warning', 'Button label is vague', 'src/App.vue:42', 'Name the action', 'Found Continue', 'WCAG 2.4.6')),",
+			"    (cli_style.command_result, ('success', 'Tests passed', 'bun test', 0, '1.2s', '184 tests')),",
+			"    (cli_style.compact_data_table, ([{'key': 'tool', 'label': 'Tool'}], [{'tool': 'Bun'}])),",
+			"    (cli_style.diagnostic_report, (",
+			"        None,",
+			"        [{'name': 'Bun', 'result': 'success', 'detail': 'Found'}],",
+			"        [{'result': 'warning', 'message': 'Check labels'}],",
+			"        [{'name': 'Browser', 'reason': 'Unavailable'}],",
+			"        ['Run the checks'],",
+			"    )),",
+			"    (cli_style.diff_block, ([",
+			"        {'type': 'header', 'text': 'Changes'},",
+			"        {'type': 'context', 'text': 'same'},",
+			"        {'type': 'removed', 'text': 'old'},",
+			"        {'type': 'added', 'text': 'new'},",
+			"    ], 'src/app.js')),",
+			"    (cli_style.empty_state, ()),",
+			"    (cli_style.hint, ('Check logs',)),",
+			"    (cli_style.next_step_block, ('Run checks', 'The build changed', 'bun test', 'Review logs')),",
+			"    (cli_style.task_summary, ('partial', 'Adopt cli-style', 'Bash wrappers added', 'Updated adapter', 'Update scripts')),",
+			"])",
+			"print(json.dumps([[render.__name__, args, render(*args, **missing), render(*args, **command)] for render, args in cases]))",
+		]);
+
+		for (const [renderer, args, fallback, command] of output) {
+			expect(fallback, `${renderer} ${JSON.stringify(args)}`).toBe(command);
+		}
+	}, 30000);
+
+	test("Python render shows sorted readable fields for names without a plain layout", () => {
+		// Use an unsupported renderer with both an array and a record.
+		const output = runPythonFallback([
+			"data = {'zeta': ['Read', 'Write'], 'middle': {'ready': True}, 'alpha': 'Build'}",
+			"print(json.dumps(cli_style.render('unlisted-renderer', data, **missing)))",
+		]);
+
+		expect(output).toBe(["alpha: Build", 'middle: {"ready":true}', "zeta: Read,Write"].join("\n"));
 	}, 30000);
 
 	// An absent interpreter fails through either env or the operating system. A launcher can also exit 126.
