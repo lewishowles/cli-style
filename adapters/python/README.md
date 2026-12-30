@@ -20,7 +20,7 @@ from cli_style import render
 print(render("status", {"type": "success", "label": "Build passed"}))
 ```
 
-If the `cli-style` binary is not available, `render()` returns sorted plain `key: value` text by default. Pass `raise_on_missing=True` to raise `CliStyleNotFoundError` instead.
+If the `cli-style` command is missing, `error_block()`, `help()`, `hint()` and `status()` return their plain-text layouts. The same layouts apply when you call these renderers through `render()`. Other renderers return sorted `key: value` lines. Pass `raise_on_missing=True` to raise `CliStyleNotFoundError` instead.
 
 Use `row()` for one labelled value or `row_group()` to align several values. Both accept `wrap=False` to keep values on one line and `wrap_width` to set the width used when wrapping. `row_group()` also accepts `label_colour`, `value_colour`, and `separator` as defaults for its rows:
 

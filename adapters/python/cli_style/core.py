@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
+from ._plain_text import render_plain_text
+
 
 class CliStyleError(RuntimeError):
 	"""Base error for cli-style adapter failures."""
@@ -79,8 +81,7 @@ def render(
 		if raise_on_missing:
 			raise
 
-		# Sort the keys so the lines match the Swift adapter, which has no key order to keep.
-		return "\n".join(f"{key}: {value}" for key, value in sorted(data.items(), key=lambda item: str(item[0])))
+		return render_plain_text(renderer, data)
 
 	command = [resolved_binary, "render", renderer]
 
