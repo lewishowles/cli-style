@@ -4,16 +4,21 @@ import Foundation
 enum PlainText {
 	/// The renderers that have their own plain layouts.
 	private static let layouts: [String: ([String: Any]) -> String] = [
+		"agent-transcript": agentTranscript,
+		"audit-finding": auditFinding,
 		"bullet-list": bulletList,
 		"chip": chip,
+		"command-result": commandResult,
 		"compact-data-table": compactDataTable,
 		"confirmation-result": confirmationResult,
+		"diagnostic-report": diagnosticReport,
 		"divider": divider,
 		"empty-state": emptyState,
 		"error-block": errorBlock,
 		"help": help,
 		"hint": hint,
 		"labelled-line": labelledLine,
+		"next-step-block": nextStepBlock,
 		"panel": panel,
 		"quote-block": quoteBlock,
 		"row": row,
@@ -22,6 +27,7 @@ enum PlainText {
 		"status": status,
 		"step": step,
 		"table": table,
+		"task-summary": taskSummary,
 	]
 
 	/// ASCII markers and default labels match those in `src/theme/results.js`.
@@ -119,7 +125,7 @@ enum PlainText {
 	/// Show the ASCII marker, label and optional detail for a result.
 	///
 	/// - Parameter data: The result type and any label and detail the caller supplies.
-	private static func status(_ data: [String: Any]) -> String {
+	static func status(_ data: [String: Any]) -> String {
 		// Unsupported types use the same marker and label as an unknown result.
 		let type = data["type"] as? String ?? ""
 		let token = statusTokens[type] ?? (marker: "?", label: "Unknown")
@@ -185,7 +191,7 @@ enum PlainText {
 	/// Put a label and optional result marker beside its value.
 	///
 	/// - Parameter data: The label, value, result, separator and minimum label width.
-	private static func row(_ data: [String: Any]) -> String {
+	static func row(_ data: [String: Any]) -> String {
 		formatRow(
 			rowLabel(data), width: columnCount(data["labelWidth"]) ?? 0,
 			value: data["value"], separator: data["separator"])
@@ -339,7 +345,7 @@ enum PlainText {
 	/// Show list items and their children with ASCII bullets.
 	///
 	/// - Parameter data: The text entries or records that supply text and child items.
-	private static func bulletList(_ data: [String: Any]) -> String {
+	static func bulletList(_ data: [String: Any]) -> String {
 		bulletLines(data["items"], depth: 0).joined(separator: "\n")
 	}
 
@@ -462,7 +468,7 @@ enum PlainText {
 	/// Keep a chip distinct by enclosing its label in brackets.
 	///
 	/// - Parameter data: The chip label.
-	private static func chip(_ data: [String: Any]) -> String {
+	static func chip(_ data: [String: Any]) -> String {
 		"[\(plainValue(data["label"]))]"
 	}
 

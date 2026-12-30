@@ -33,6 +33,7 @@ const swiftAdapterSources = [
 	join(swiftAdapterPath, "CliStyle.swift"),
 	swiftWrappersPath,
 	join(swiftAdapterPath, "PlainText.swift"),
+	join(swiftAdapterPath, "PlainTextReports.swift"),
 	join(swiftAdapterPath, "PlainTextValues.swift"),
 ];
 
@@ -2145,8 +2146,9 @@ describe("Adapter smoke tests", () => {
 				"    tags: []",
 				"    title:",
 				"    visible: true",
-				"result: success",
-				"summary: Book saved",
+				"Command result",
+				"",
+				"OK Success Book saved",
 				"cli-style binary not found: /missing/cli-style",
 				"",
 			]);
@@ -2158,12 +2160,112 @@ describe("Adapter smoke tests", () => {
 	}, 30000);
 
 	test("Every exported Swift renderer returns readable text when cli-style is missing", () => {
-		// Compile one runner for both wrapper coverage and exact layout checks.
+		// Compile one runner for wrapper coverage, exact text and Python parity.
 		const directory = mkdtempSync(join(tmpdir(), "cli-style-swift-layouts-"));
 		const sourcePath = join(directory, "runner.swift");
 		const binaryPath = join(directory, "runner");
+		// Both adapters read these same payloads.
+		const casesPath = join(directory, "cases.json");
+
+		// Keep a group per renderer so individual cases can be compared by index.
+		const plainLayoutCases = {
+			"command-result": [
+				{
+					title: "Save a book",
+					result: "success",
+					summary: "Book saved",
+					command: "shelf add",
+					exitCode: 0,
+					duration: "12 ms",
+					details: ["Catalogue updated\nLocal copy saved", "", 12, { text: "Ignored" }],
+				},
+				{},
+				{ title: "", summary: "", details: [], command: "", duration: "" },
+				{ title: true, result: [], summary: 1, command: {}, duration: false, details: "text" },
+				{ exitCode: 1e30 },
+				{ exitCode: false },
+				{ exitCode: true },
+				{ exitCode: 1.5 },
+				{ exitCode: "0" },
+			],
+			"task-summary": [
+				{
+					title: "Release",
+					result: "partial",
+					task: "Run checks",
+					summary: "One remaining",
+					completed: ["Build", false, ""],
+					remaining: ["Publish", { text: "Ignored" }],
+				},
+				{},
+				{ title: "", task: "", summary: "", completed: [], remaining: [] },
+				{ title: 3, result: true, task: ["Ignored"], summary: "Still waiting", completed: {} },
+			],
+			"audit-finding": [
+				{
+					title: "Labels audit",
+					result: "warning",
+					finding: "Check labels",
+					location: "books.js:3\nbooks.js:4",
+					evidence: ["Missing name", 1],
+					recommendation: "Add a name",
+					references: ["Labelling guide", ""],
+				},
+				{},
+				{ title: "", finding: "", location: "", evidence: [], recommendation: "", references: [] },
+				{ title: {}, result: 2, finding: true, location: [], recommendation: 3, references: false },
+			],
+			"diagnostic-report": [
+				{
+					title: "Tool checks",
+					checks: [
+						{ name: "Bun", result: "success", detail: "Found" },
+						{ name: "Node", result: {}, detail: false },
+						{ name: "" },
+						2,
+					],
+					findings: [{ message: "Check dependencies", result: "warning" }, { message: 3 }, null],
+					skippedChecks: [{ name: "Release", reason: "No tag" }, { name: false }],
+					nextActions: ["", "Check logs", false, "Run again"],
+				},
+				{},
+				{ title: "", checks: [], findings: [], skippedChecks: [], nextActions: [] },
+				{ title: false, checks: {}, findings: 1, skippedChecks: "Release", nextActions: true },
+			],
+			"next-step-block": [
+				{
+					title: "Continue",
+					next: "Run checks\nReview results",
+					reason: "The release is ready",
+					commands: ["bun test", "", 8, "git status"],
+					alternatives: ["Check locally", {}, ""],
+				},
+				{},
+				{ title: "", next: "", reason: "", commands: [], alternatives: [] },
+				{ title: 3, next: true, reason: {}, commands: "bun test", alternatives: 1 },
+			],
+			"agent-transcript": [
+				{
+					title: "Release transcript",
+					entries: [
+						{ role: "user", name: "Lewis", content: "\nRun the checks\n" },
+						{ role: "tool", content: "Build\n\nTests" },
+						{ role: "agent", content: ["Done", "", "Ready", 2] },
+						{ role: "system", content: "Finished" },
+						{ role: "observer", name: false, content: "Ready" },
+						{ role: "agent", content: ["", null, 9] },
+						{ role: "tool", content: false },
+						"Skip this entry",
+					],
+				},
+				{},
+				{ title: "", entries: [] },
+				{ title: true, entries: { role: "agent", content: "Ignored" } },
+			],
+		};
 
 		try {
+			writeFileSync(casesPath, JSON.stringify(plainLayoutCases));
 			writeFileSync(
 				sourcePath,
 				String.raw`
@@ -2172,7 +2274,7 @@ import Foundation
 /// Exercise the public adapter when the command cannot be found.
 @main
 struct Runner {
-	/// Emit the wrapper results and generic render cases as JSON to preserve whitespace.
+	/// Emit the wrapper results and plain layout cases as JSON to preserve whitespace.
 	static func main() throws {
 		// A missing absolute path makes the fallback independent of the search path.
 		let options = CliStyleOptions(binary: "/missing/cli-style", width: 12)
@@ -2194,7 +2296,7 @@ struct Runner {
 			["text": "Two\nMore", "items": [["text": "Nested", "items": ["Deeper"]]]],
 			["text": "Three"],
 		]
-		// Use nested values in wrappers whose output is sorted, indented field lines.
+		// Supply representative values for each public wrapper.
 		let wrappers = try [
 			"agentTranscript": CliStyle.agentTranscript(entries: [["role": "tool", "content": ["Started", "Finished"]]], options: options),
 			"auditFinding": CliStyle.auditFinding(result: "warning", finding: "Check labels", options: options),
@@ -2245,11 +2347,25 @@ struct Runner {
 			"completeStep": CliStyle.step(label: "Install", state: "complete", options: options),
 			"resultStep": CliStyle.step(label: "Install", state: "warning", options: options),
 			"unknownStep": CliStyle.step(label: "Install", state: "unsupported", options: options),
+			"zeroExitCode": CliStyle.render("command-result", data: ["result": "success", "exitCode": NSNumber(value: 0.0)], options: options),
+			"nonFiniteExitCode": CliStyle.render("command-result", data: ["result": "failed", "exitCode": Double.infinity], options: options),
 		]
 
+		// Read the same JSON records as the Python fallback.
+		let input = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
+		guard let cases = try JSONSerialization.jsonObject(with: input) as? [String: [[String: Any]]] else {
+			throw CocoaError(.fileReadCorruptFile)
+		}
+
+		var parity: [String: [String]] = [:]
+		for (renderer, entries) in cases {
+			parity[renderer] = try entries.map { try CliStyle.render(renderer, data: $0, options: options) }
+		}
+
 		// Keep the exact padding and empty lines when passing text back to the test.
-		let output = try JSONSerialization.data(withJSONObject: ["wrappers": wrappers, "generic": generic])
-		print(String(decoding: output, as: UTF8.self))
+		let output: [String: Any] = ["wrappers": wrappers, "generic": generic, "parity": parity]
+		let json = try JSONSerialization.data(withJSONObject: output)
+		print(String(decoding: json, as: UTF8.self))
 	}
 }
 `,
@@ -2265,7 +2381,7 @@ struct Runner {
 			expectSwiftCommandSuccess(compilation, "Swift fallback layout runner compilation");
 
 			// Force colour to check that the fallback adds no terminal codes.
-			const result = spawnSync(binaryPath, {
+			const result = spawnSync(binaryPath, [casesPath], {
 				encoding: "utf8",
 				env: forcedColourEnv,
 				killSignal: "SIGKILL",
@@ -2283,7 +2399,7 @@ struct Runner {
 				([, name]) => name,
 			);
 
-			const { wrappers, generic } = JSON.parse(result.stdout);
+			const { wrappers, generic, parity } = JSON.parse(result.stdout);
 
 			expect(Object.keys(wrappers).sort()).toEqual(exportedNames.sort());
 
@@ -2336,6 +2452,31 @@ struct Runner {
 			expect(wrappers.divider).toBe("Results ");
 			expect(wrappers.step).toBe("... Install");
 
+			expect(parity["command-result"][0]).toBe(
+				[
+					"Save a book",
+					"",
+					"OK Success Book saved",
+					"",
+					"Command    shelf add",
+					"Exit code  0",
+					"Duration   12 ms",
+					"",
+					"Details",
+					"* Catalogue updated",
+					"  Local copy saved",
+				].join("\n"),
+			);
+
+			// Ask Python to render the same file through its public fallback.
+			const python = runPythonFallback([
+				`with open(${JSON.stringify(casesPath)}, encoding='utf-8') as source:`,
+				"    cases = json.load(source)",
+				"print(json.dumps({name: [cli_style.render(name, data, **missing) for data in entries] for name, entries in cases.items()}))",
+			]);
+
+			expect(parity).toEqual(python);
+
 			expect(generic).toEqual({
 				typedRow: "OK Build  : 1,true,,",
 				emptyColumns: "",
@@ -2347,9 +2488,11 @@ struct Runner {
 				completeStep: "OK Install",
 				resultStep: "! Install",
 				unknownStep: "? Install",
+				zeroExitCode: "Command result\n\nOK Success\n\nExit code  0",
+				nonFiniteExitCode: "Command result\n\nx Failed",
 			});
 		} finally {
 			rmSync(directory, { force: true, recursive: true });
 		}
-	}, 30000);
+	}, 40_000);
 });
