@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 #if canImport(Darwin)
 import Darwin
@@ -148,13 +149,27 @@ public enum CliStyle {
 			)
 		}
 
-		writeInput(jsonData, to: stdinPipe.fileHandleForWriting.fileDescriptor)
-		stdinPipe.fileHandleForWriting.closeFile()
+		// The command can fill either output pipe before it reads all of its input.
+		let sendInput = DispatchWorkItem {
+			writeInput(jsonData, to: stdinPipe.fileHandleForWriting.fileDescriptor)
+			stdinPipe.fileHandleForWriting.closeFile()
+		}
 
-		process.waitUntilExit()
+		// Only the background reader writes this buffer. The caller waits for it before reading.
+		var stderrData = Data()
+		let readStderr = DispatchWorkItem {
+			stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+		}
 
+		// Callers waiting for output can occupy every thread on the shared queue.
+		DispatchQueue(label: "cli-style.send-input").async(execute: sendInput)
+		DispatchQueue(label: "cli-style.read-stderr").async(execute: readStderr)
+
+		// Read stdout here while the background work sends the input and reads stderr.
 		let stdoutData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-		let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+		readStderr.wait()
+		sendInput.wait()
+		process.waitUntilExit()
 
 		if process.terminationStatus != 0 {
 			let stderrText = String(data: stderrData, encoding: .utf8)?

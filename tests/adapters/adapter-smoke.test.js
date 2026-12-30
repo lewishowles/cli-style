@@ -1399,6 +1399,105 @@ describe("Adapter smoke tests", () => {
 		}
 	}, 90000);
 
+	// A million bytes exceeds the capacity of the command's output pipe.
+	const swiftOutputSize = 1_000_000;
+	// The JSON has no trailing newline, so Bash reads it up to EOF.
+	const readSwiftInput = "IFS= read -r input || [[ $input == *'}' ]]";
+
+	test.each([
+		{
+			situation: "fills stdout before reading a large input",
+			inputSize: 1_000_000,
+			diagnosticPrefix: "",
+			scriptLines: [
+				`printf '%0${swiftOutputSize}d\\n' 0`,
+				readSwiftInput,
+				"[[ ${#input} -gt 1000000 ]]",
+			],
+		},
+		{
+			situation: "fills stderr before failing",
+			inputSize: 0,
+			diagnosticPrefix: "renderFailed: ",
+			scriptLines: [readSwiftInput, `printf '%0${swiftOutputSize}d\\n' 0 >&2`, "exit 1"],
+		},
+	])(
+		"Swift adapter returns all output when the command $situation",
+		({ diagnosticPrefix, inputSize, scriptLines }) => {
+			// Keep the runner and fake command isolated for each case.
+			const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));
+			// Compile the same sources that Swift adapter users import.
+			const adapterPath = "adapters/swift/Sources/CliStyle";
+			// The runner exposes the full return value or error message on stdout.
+			const swiftSourcePath = join(temporaryDirectory, "runner.swift");
+			// Run the compiled probe directly so the timeout stops the process holding the pipes.
+			const swiftBinaryPath = join(temporaryDirectory, "runner");
+			// Use only Bash builtins so a broken pipe or EOF ends the fixture after a timeout.
+			const commandPath = join(temporaryDirectory, "cli-style");
+
+			try {
+				writeFileSync(commandPath, ["#!/bin/bash", "set -e", ...scriptLines, ""].join("\n"), {
+					mode: 0o700,
+				});
+
+				writeFileSync(
+					swiftSourcePath,
+					[
+						"/// Exposes the adapter's full output for comparison.",
+						"@main",
+						"struct Runner {",
+						"  /// Runs the executable fixture through the public adapter.",
+						"  static func main() throws {",
+						"    // Point the adapter at the command for this case.",
+						"    let options = CliStyleOptions(binary: CommandLine.arguments[1])",
+						"    // The stdout fixture reads this payload only after it writes its output.",
+						'    let padding = String(repeating: "x", count: Int(CommandLine.arguments[2]) ?? 0)',
+						"    do {",
+						'      print(try CliStyle.render("status", data: ["padding": padding], options: options))',
+						"    } catch CliStyleError.renderFailed(let message) {",
+						'      print("renderFailed: \\(message)")',
+						"    }",
+						"  }",
+						"}",
+					].join("\n"),
+				);
+
+				// Build the probe separately so build errors fail before the pipe test starts.
+				const compilation = spawnSync(
+					"swiftc",
+					[
+						"-o",
+						swiftBinaryPath,
+						`${adapterPath}/CliStyle.swift`,
+						`${adapterPath}/Wrappers.swift`,
+						`${adapterPath}/PlainText.swift`,
+						swiftSourcePath,
+					],
+					{ encoding: "utf8", killSignal: "SIGKILL", timeout: 60_000 },
+				);
+
+				expect(compilation.error).toBeUndefined();
+				expectSwiftCommandSuccess(compilation, "Swift long-output runner compilation");
+
+				// A deadlock fails within ten seconds. Killing the runner closes the fixture's pipes.
+				const result = spawnSync(swiftBinaryPath, [commandPath, String(inputSize)], {
+					encoding: "utf8",
+					killSignal: "SIGKILL",
+					maxBuffer: 2 * swiftOutputSize,
+					timeout: 10_000,
+				});
+
+				expect(result.error).toBeUndefined();
+				expectSwiftCommandSuccess(result, "Swift long-output runner");
+				expect(result.stderr).toBe("");
+				expect(result.stdout).toBe(`${diagnosticPrefix}${"0".repeat(swiftOutputSize)}\n`);
+			} finally {
+				rmSync(temporaryDirectory, { force: true, recursive: true });
+			}
+		},
+		90_000,
+	);
+
 	test("Swift adapter renders through cli-style render", () => {
 		const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));
 		const swiftSourcePath = join(temporaryDirectory, "runner.swift");
