@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -2043,7 +2043,7 @@ describe("Adapter smoke tests", () => {
 						'      "columns": [["label": "Name", "key": "name"]],',
 						'      "empty": [String: Any](), "missing": NSNull()',
 						"    ]",
-						'    print(try CliStyle.render("table", data: table, options: options))',
+						'    print(try CliStyle.render("unlisted-renderer", data: table, options: options))',
 						'    print(try CliStyle.commandResult(result: "success", summary: "Book saved", options: options))',
 						"    do {",
 						'      _ = try CliStyle.status(type: "success", options: CliStyleOptions(binary: "/missing/cli-style", throwsWhenMissing: true))',
@@ -2128,6 +2128,211 @@ describe("Adapter smoke tests", () => {
 			expect(result.stderr).toBe("");
 		} finally {
 			rmSync(temporaryDirectory, { force: true, recursive: true });
+		}
+	}, 30000);
+
+	test("Every exported Swift renderer returns readable text when cli-style is missing", () => {
+		// Compile one runner for both wrapper coverage and exact layout checks.
+		const directory = mkdtempSync(join(tmpdir(), "cli-style-swift-layouts-"));
+		const sourcePath = join(directory, "runner.swift");
+		const binaryPath = join(directory, "runner");
+		const adapterPath = "adapters/swift/Sources/CliStyle";
+		const wrappersPath = join(adapterPath, "Wrappers.swift");
+
+		try {
+			writeFileSync(
+				sourcePath,
+				String.raw`
+import Foundation
+
+/// Exercise the public adapter when the command cannot be found.
+@main
+struct Runner {
+	/// Emit the wrapper results and generic render cases as JSON to preserve whitespace.
+	static func main() throws {
+		// A missing absolute path makes the fallback independent of the search path.
+		let options = CliStyleOptions(binary: "/missing/cli-style", width: 12)
+		// Include a column with a width limit and one with no usable field key.
+		let columns: [[String: Any]] = [
+			["key": "name", "label": "Name"],
+			["key": "state", "label": "State", "maxWidth": 6, "overflow": "truncate"],
+			["key": "owners", "label": "Owners"],
+			["key": NSNull(), "label": "Ignored"],
+		]
+		let rows: [[String: Any]] = [
+			["name": "運", "state": Optional.some("awaiting approval") as Any, "owners": ["a", "b"]],
+			["name": "worker", "state": NSNull(), "owners": "ops\ndev"],
+			["name": "api", "owners": ["team": "ops"]],
+		]
+		// The last sibling follows all three levels of the preceding item.
+		let items: [[String: Any]] = [
+			["text": "One"],
+			["text": "Two\nMore", "items": [["text": "Nested", "items": ["Deeper"]]]],
+			["text": "Three"],
+		]
+		// Use nested values in wrappers whose output is sorted, indented field lines.
+		let wrappers = try [
+			"agentTranscript": CliStyle.agentTranscript(entries: [["role": "tool", "content": ["Started", "Finished"]]], options: options),
+			"auditFinding": CliStyle.auditFinding(result: "warning", finding: "Check labels", options: options),
+			"barChart": CliStyle.barChart(rows: [["label": "Builds", "value": 4]], options: options),
+			"bulletList": CliStyle.bulletList(items: items, options: options),
+			"chip": CliStyle.chip(label: "New", options: options),
+			"commandResult": CliStyle.commandResult(result: "success", summary: "Book saved", options: options),
+			"compactDataTable": CliStyle.compactDataTable(columns: [columns[0]], rows: [rows[0]], summary: "One service", options: options),
+			"confirmationResult": CliStyle.confirmationResult(state: "confirmed", action: "Delete", item: "branch", detail: "Removed.", options: options),
+			"diagnosticReport": CliStyle.diagnosticReport(checks: [["name": "Bun", "context": ["found": true]]], options: options),
+			"diffBlock": CliStyle.diffBlock(lines: [["type": "added", "text": "new"]], options: options),
+			"divider": CliStyle.divider(label: "Results", dividerWidth: 7, options: options),
+			"emptyState": CliStyle.emptyState(detail: "Try later.", options: options),
+			"errorBlock": CliStyle.errorBlock(lines: ["Check logs"], options: options),
+			"help": CliStyle.help(title: "Shelf", options: options),
+			"hint": CliStyle.hint(message: "Check logs", options: options),
+			"labelledLine": CliStyle.labelledLine(label: "Path", message: "/tmp/x\n/tmp/y", icon: ">", options: options),
+			"nextStepBlock": CliStyle.nextStepBlock(nextStep: "Run checks", options: options),
+			"panel": CliStyle.panel(lines: ["First", "Second"], title: "Notes", options: options),
+			"progressBar": CliStyle.progressBar(value: 4, options: options),
+			"quoteBlock": CliStyle.quoteBlock(lines: ["Quoted text\nNext line"], title: "Source", options: options),
+			"row": CliStyle.row(label: "Check", value: "one\titem\nnext", options: options),
+			"rowGroup": CliStyle.rowGroup(rows: [
+				["label": "運\t", "value": "one\titem\nnext", "result": "success"],
+				["label": "Node", "value": "24", "separator": ": "],
+				["label": "Bun", "value": "1", "separator": ""],
+				["label": "Z", "value": "0", "separator": NSNull()],
+				["label": "", "value": "hidden"],
+			], separator: " | ", options: options),
+			"sparkline": CliStyle.sparkline(values: [3, 9, 4], options: options),
+			"span": CliStyle.span(value: "Ready", options: options),
+			"status": CliStyle.status(type: "warning", options: options),
+			"step": CliStyle.step(label: "Install", state: "current", options: options),
+			"stepProgress": CliStyle.stepProgress(steps: ["Build", "Publish"], options: options),
+			"table": CliStyle.table(columns: columns, rows: rows, options: options),
+			"taskSummary": CliStyle.taskSummary(result: "partial", task: "Run checks", options: options),
+		]
+		// Generic payloads also accept Foundation values and mixed collections.
+		let values: [Any] = [NSNumber(value: 1), NSNumber(value: true), NSNull(), Optional<Int>.none as Any]
+		let generic = try [
+			"typedRow": CliStyle.render("row", data: ["label": "Build", "value": values, "result": "success", "labelWidth": NSNumber(value: 10), "separator": ": "], options: options),
+			"emptyColumns": CliStyle.render("table", data: ["columns": [["key": "", "label": "Name"]], "rows": rows], options: options),
+			"emptyRows": CliStyle.render("compact-data-table", data: ["columns": columns, "rows": [NSNull()], "title": "Empty"], options: options),
+			"tabbedTable": CliStyle.table(columns: [["key": "item", "label": "A\tB"], ["key": "flag", "label": "Flag"]], rows: [["item": "e\u{301}\tX\nLong", "flag": "yes"]], options: options),
+			"customDivider": CliStyle.render("divider", data: ["character": "=", "dividerWidth": 12, "label": "Results"], options: options),
+			"fractionalDivider": CliStyle.render("divider", data: ["dividerWidth": NSNumber(value: 3.75)], options: options),
+			"pendingStep": CliStyle.step(label: "Install", options: options),
+			"completeStep": CliStyle.step(label: "Install", state: "complete", options: options),
+			"resultStep": CliStyle.step(label: "Install", state: "warning", options: options),
+			"unknownStep": CliStyle.step(label: "Install", state: "unsupported", options: options),
+		]
+
+		// Keep the exact padding and empty lines when passing text back to the test.
+		let output = try JSONSerialization.data(withJSONObject: ["wrappers": wrappers, "generic": generic])
+		print(String(decoding: output, as: UTF8.self))
+	}
+}
+`,
+			);
+
+			// Use the same adapter sources as the public Swift package.
+			const compilation = spawnSync(
+				"swiftc",
+				[
+					"-o",
+					binaryPath,
+					join(adapterPath, "CliStyle.swift"),
+					wrappersPath,
+					join(adapterPath, "PlainText.swift"),
+					sourcePath,
+				],
+				{ encoding: "utf8", killSignal: "SIGKILL", timeout: 20_000 },
+			);
+
+			expectSwiftCommandSuccess(compilation, "Swift fallback layout runner compilation");
+
+			// Force colour to check that the fallback adds no terminal codes.
+			const result = spawnSync(binaryPath, {
+				encoding: "utf8",
+				env: forcedColourEnv,
+				killSignal: "SIGKILL",
+				timeout: 5_000,
+			});
+
+			expectSwiftCommandSuccess(result, "Swift fallback layout runner");
+			expect(result.stderr).toBe("");
+
+			// Every new generated wrapper needs a call in this runner.
+			const wrapperSource = readFileSync(wrappersPath, "utf8");
+
+			const exportedNames = Array.from(
+				wrapperSource.matchAll(/\bpublic static func (\w+)\(/gu),
+				([, name]) => name,
+			);
+
+			const { wrappers, generic } = JSON.parse(result.stdout);
+
+			expect(Object.keys(wrappers).sort()).toEqual(exportedNames.sort());
+
+			// These fixtures use Swift arrays of strings, records or numbers and non-empty dictionaries.
+			const swiftCollection = /\[(?:"|\{|\[|\s*-?\d[^\]\n]*,)/u;
+
+			for (const [renderer, rendered] of Object.entries(wrappers)) {
+				expect(typeof rendered, renderer).toBe("string");
+				expect(rendered.trim(), renderer).not.toBe("");
+				expect(rendered, renderer).not.toMatch(swiftCollection);
+				expect(rendered, renderer).toBe(stripAnsi(rendered));
+			}
+
+			expect(wrappers.rowGroup.split("\n")).toEqual([
+				"OK 運     | one item",
+				"            next",
+				"Node     : 24",
+				"Bun      1",
+				"Z          0",
+			]);
+
+			expect(wrappers.table.split("\n")).toEqual([
+				"Name    State              Owners",
+				"------  -----------------  --------------",
+				"運      awaiting approval  a,b",
+				"worker                     ops",
+				"                           dev",
+				'api                        {"team":"ops"}',
+			]);
+
+			expect(wrappers.bulletList.split("\n")).toEqual([
+				"* One",
+				"* Two",
+				"  More",
+				"  * Nested",
+				"    * Deeper",
+				"* Three",
+			]);
+
+			expect(wrappers.row).toBe("Check  one item\n       next");
+			expect(wrappers.compactDataTable).toBe("Data\nOne service\n\nName\n----\n運");
+			expect(wrappers.confirmationResult).toBe(
+				"Confirmation result\n\nOK Confirmed Delete - branch\n\nDetail\nRemoved.",
+			);
+			expect(wrappers.panel).toBe("Notes\nFirst\nSecond");
+			expect(wrappers.quoteBlock).toBe("Source\n| Quoted text\n| Next line");
+			expect(wrappers.labelledLine).toBe("> Path: /tmp/x\n        /tmp/y");
+			expect(wrappers.emptyState).toBe("- No results Try later.");
+			expect(wrappers.chip).toBe("[New]");
+			expect(wrappers.divider).toBe("Results ");
+			expect(wrappers.step).toBe("... Install");
+
+			expect(generic).toEqual({
+				typedRow: "OK Build  : 1,true,,",
+				emptyColumns: "",
+				emptyRows: "",
+				tabbedTable: ["A   B  Flag", "-----  ----", "e\u0301  X   yes", "Long   "].join("\n"),
+				customDivider: "Results ====",
+				fractionalDivider: "---",
+				pendingStep: "- Install",
+				completeStep: "OK Install",
+				resultStep: "! Install",
+				unknownStep: "? Install",
+			});
+		} finally {
+			rmSync(directory, { force: true, recursive: true });
 		}
 	}, 30000);
 });

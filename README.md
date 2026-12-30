@@ -317,7 +317,7 @@ print(try CliStyle.nextStepBlock(nextStep: "Update helpers scripts", reason: "Wr
 
 Convenience functions build the renderer payload internally, so callers pass plain Swift strings without hand-building JSON.
 
-Pass `binary:` in `CliStyleOptions` to specify the path to the `cli-style` command. If the command is missing or cannot start, errors, help, hints and status lines appear in plain text. `span()` returns its text without styling. Other renderers show sorted fields with nested values on indented lines. Set `throwsWhenMissing: true` to throw `CliStyleError.notFound` instead.
+Pass `binary:` in `CliStyleOptions` to specify the path to the `cli-style` command. If the command is missing or cannot start, you still get readable plain text. Reports, diffs, progress and charts appear as sorted fields, with nested values on indented lines. Set `throwsWhenMissing: true` to throw `CliStyleError.notFound` instead.
 
 Use `CliStyle.render(_:data:options:)` for aggregate patterns or multi-item fields:
 
