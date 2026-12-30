@@ -851,6 +851,67 @@ describe("Adapter smoke tests", () => {
 		expect(result.stderr).toBe("");
 	}, 30000);
 
+	// An absent interpreter fails through either env or the operating system. A launcher can also exit 126.
+	test.each([
+		{
+			failure: "missing interpreter via env",
+			script: "#!/usr/bin/env no-such-interpreter-xyz\n",
+			reason: "no-such-interpreter-xyz",
+		},
+		{
+			failure: "missing direct interpreter",
+			script: "#!/no-such-interpreter-xyz\n",
+			reason: "No such file or directory",
+		},
+		{
+			failure: "exit code 126",
+			script: "#!/bin/sh\nprintf 'Interpreter is not executable.\\n' >&2\nexit 126\n",
+			reason: "Interpreter is not executable.",
+		},
+	])(
+		"Python adapter returns plain text or raises CliStyleNotFoundError ($failure)",
+		({ script, reason }) => {
+			// Exercise the public adapter with an executable fixture on an isolated search path.
+			const result = spawnSync(
+				"python3",
+				[
+					"-c",
+					[
+						'"""Check plain text and strict errors for a command that cannot start."""',
+						"import os",
+						"import sys",
+						"from pathlib import Path",
+						"from tempfile import TemporaryDirectory",
+						"from adapters.python.cli_style import CliStyleNotFoundError, status",
+						"with TemporaryDirectory() as directory:",
+						"    # Use the default command name so PATH lookup finds the fixture.",
+						"    binary = Path(directory) / 'cli-style'",
+						"    binary.write_text(sys.argv[1], encoding='utf-8')",
+						"    binary.chmod(0o700)",
+						"    os.environ['PATH'] = directory",
+						"    print(status('success', 'Build passed', '184 tests'))",
+						"    try:",
+						"        status('success', 'Build passed', '184 tests', raise_on_missing=True)",
+						"    except CliStyleNotFoundError as error:",
+						"        print(error)",
+					].join("\n"),
+					script,
+				],
+				{
+					encoding: "utf8",
+					killSignal: "SIGKILL",
+					timeout: pythonSpawnTimeout,
+				},
+			);
+
+			expect(result.error).toBeUndefined();
+			expect(result.status).toBe(0);
+			expect(result.stderr).toBe("");
+			expect(result.stdout).toStartWith("OK Build passed 184 tests\ncli-style could not start. ");
+			expect(result.stdout).toContain(reason);
+		},
+	);
+
 	test("Swift adapter renders through cli-style render", () => {
 		const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));
 		const swiftSourcePath = join(temporaryDirectory, "runner.swift");

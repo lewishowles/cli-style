@@ -1,4 +1,4 @@
-"""Render plain text when the cli-style command is missing."""
+"""Render plain text when the cli-style command is missing or cannot start."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ _STATUS_TOKENS = {
 
 
 def render_plain_text(renderer: str, data: dict[str, Any]) -> str:
-	"""Return the plain layout for a missing command.
+	"""Return the plain layout for a command that is missing or cannot start.
 
 	Args:
 		renderer: The requested renderer name.

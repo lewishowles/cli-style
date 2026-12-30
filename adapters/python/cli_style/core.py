@@ -18,7 +18,7 @@ class CliStyleError(RuntimeError):
 
 
 class CliStyleNotFoundError(CliStyleError):
-	"""Raised when the cli-style binary cannot be found."""
+	"""Raised when the cli-style command is missing or cannot start."""
 
 
 class CliStyleRenderError(CliStyleError):
@@ -54,8 +54,8 @@ def render(
 ) -> str:
 	"""Render JSON-serialisable data through ``cli-style render``.
 
-	When the binary cannot be found, return a plain-text rendering of the data
-	instead, unless ``raise_on_missing`` is set.
+	When the command is missing or cannot start, return a plain-text rendering
+	of the data unless ``raise_on_missing`` is set.
 
 	:param renderer: Stable renderer name accepted by the cli-style binary.
 	:param data: JSON-serialisable renderer input.
@@ -66,8 +66,8 @@ def render(
 	:param no_colour: Disable terminal colour output.
 	:param no_unicode: Disable Unicode output.
 	:param extra_args: Additional flags passed to the binary.
-	:param raise_on_missing: Raise ``CliStyleNotFoundError`` when the binary
-		cannot be found, instead of returning plain text.
+	:param raise_on_missing: Raise ``CliStyleNotFoundError`` when the command is
+		missing or cannot start, instead of returning plain text.
 	"""
 	if not isinstance(renderer, str) or renderer == "":
 		raise ValueError("renderer must be a non-empty string")
@@ -103,17 +103,43 @@ def render(
 	if extra_args is not None:
 		command.extend(extra_args)
 
-	result = subprocess.run(
-		command,
-		capture_output=True,
-		check=False,
-		env=resolve_subprocess_environment(),
-		input=json.dumps(data),
-		text=True,
-	)
+	# Resolve terminal settings before attempting to launch the command.
+	environment = resolve_subprocess_environment()
+	# The command reads the renderer's fields as JSON from standard input.
+	payload = json.dumps(data)
+
+	try:
+		# Capture the command's output so it can be returned or raised to the caller.
+		result = subprocess.run(
+			command,
+			capture_output=True,
+			check=False,
+			env=environment,
+			input=payload,
+			text=True,
+		)
+	except OSError as error:
+		if raise_on_missing:
+			raise CliStyleNotFoundError(
+				f"cli-style could not start. {error}"
+			) from error
+
+		return render_plain_text(renderer, data)
 
 	if result.returncode != 0:
-		message = result.stderr.strip() or f"cli-style render failed with exit code {result.returncode}"
+		# Include the exit code when the command provides no diagnostic.
+		message = (
+			result.stderr.strip()
+			or f"cli-style render failed with exit code {result.returncode}"
+		)
+
+		# Shells and launchers use these codes when they cannot invoke a command.
+		if result.returncode in (126, 127):
+			if raise_on_missing:
+				raise CliStyleNotFoundError(f"cli-style could not start. {message}")
+
+			return render_plain_text(renderer, data)
+
 		raise CliStyleRenderError(message)
 
 	# Remove the command's newline and preserve any newlines from the renderer.
