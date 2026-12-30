@@ -985,6 +985,32 @@ describe("Adapter smoke tests", () => {
 		]);
 	}, 30000);
 
+	test("Python adapter strips terminal codes and aligns plain text when cli-style is missing", () => {
+		// Include styled keys, nested values and both hyperlink terminators.
+		const output = runPythonFallback([
+			"red = '\\x1b[31m'",
+			"reset = '\\x1b[0m'",
+			"state = red + 'state' + reset",
+			"columns = [{'key': 'tool', 'label': 'Tool'}, {'key': state, 'label': 'State'}]",
+			"rows = [{'tool': 'Bun', 'state': red + 'ok' + reset}, {'tool': 'Node', state: red + 'bad' + reset}]",
+			"link = '\\x1b]8;;https://example.com\\x07Guide\\x1b]8;;\\x1b\\\\'",
+			"output = [",
+			"    cli_style.table(columns, rows, **missing),",
+			"    cli_style.row_group([{'label': red + 'Bun' + reset, 'value': 'ok'}, {'label': 'Node', 'value': 'bad'}], **missing),",
+			"    cli_style.quote_block([red + 'Read the ' + reset + link], **missing),",
+			"    cli_style.render('unlisted-renderer', {'details': ([{state: red + 'ok' + reset}],)}, **missing),",
+			"]",
+			"print(json.dumps(output))",
+		]);
+
+		expect(output).toEqual([
+			"Tool  State\n----  -----\nBun   ok\nNode  bad",
+			"Bun   ok\nNode  bad",
+			"| Read the Guide",
+			'details: {"state":"ok"}',
+		]);
+	}, 30000);
+
 	test("Python adapter lays out reports, diffs, progress and charts when cli-style is missing", () => {
 		// Include a numbered diff and half increments in both kinds of bar.
 		const output = runPythonFallback([
