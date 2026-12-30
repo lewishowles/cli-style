@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from itertools import zip_longest
 from json import dumps
 from math import floor, isfinite
@@ -37,6 +38,10 @@ _TRANSCRIPT_ROLES = {"agent": "Agent", "system": "System", "tool": "Tool", "user
 # Diff markers distinguish changes even when no gutter is available.
 _DIFF_PREFIXES = {"added": "+ ", "context": "  ", "header": "@@ ", "removed": "- "}
 
+# Matches terminal colour codes and links, using the same pattern as src/formatters/ansi.js.
+# A link can end with a bell character, or with an escape character and a backslash.
+_ANSI_PATTERN = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
+
 
 def render_plain_text(renderer: str, data: dict[str, Any]) -> str:
 	"""Return the plain layout for a command that is missing or cannot start.
@@ -48,15 +53,41 @@ def render_plain_text(renderer: str, data: dict[str, Any]) -> str:
 	Returns:
 		The renderer's plain text, or sorted key and value lines if it has no layout.
 	"""
+	# Remove colour and link codes before any layout measures text or looks up a field.
+	plain_data = _strip_ansi(data)
 	# Renderers without a plain layout still use sorted field lines.
 	layout = _LAYOUTS.get(renderer)
 	if layout is not None:
-		return layout(data)
+		return layout(plain_data)
 
 	return "\n".join(
 		f"{key}: {_plain_value(value)}"
-		for key, value in sorted(data.items(), key=lambda item: str(item[0]))
+		for key, value in sorted(plain_data.items(), key=lambda item: str(item[0]))
 	)
+
+
+def _strip_ansi(value: Any) -> Any:
+	"""Remove terminal escape sequences without changing the caller's data.
+
+	Args:
+		value: A scalar or collection supplied to the renderer.
+
+	Returns:
+		The value with its strings cleaned, including nested strings and dictionary keys.
+	"""
+	if isinstance(value, str):
+		return _ANSI_PATTERN.sub("", value)
+
+	if isinstance(value, dict):
+		return {_strip_ansi(key): _strip_ansi(entry) for key, entry in value.items()}
+
+	if isinstance(value, list):
+		return [_strip_ansi(entry) for entry in value]
+
+	if isinstance(value, tuple):
+		return tuple(_strip_ansi(entry) for entry in value)
+
+	return value
 
 
 def _error_block(data: dict[str, Any]) -> str:
