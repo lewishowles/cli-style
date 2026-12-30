@@ -21,12 +21,20 @@ Use it directly from JavaScript, or call the same renderers from Bash, Python, a
 
 ## Requirements
 
-- Bun and Node.js 20 or newer for JavaScript projects and local binary builds
-- The standalone `cli-style` binary for Bash, Python, or Swift projects that should not install Bun
+- The JavaScript library runs on Node.js 20 or newer, or on Bun.
+- The installed `cli-style` command requires Node.js 20 or newer for direct use. With only Bun, use `bunx --bun @lewishowles/cli-style`, or run a package script that uses the command with `bun run --bun <script>`.
+- The standalone `cli-style` binary runs without Node.js or Bun installed.
+- Building the standalone binary requires Bun.
 
 ## Install
 
-JavaScript projects can install the package directly:
+For Node.js projects, install with npm:
+
+```bash
+npm install @lewishowles/cli-style
+```
+
+For Bun projects, install with Bun:
 
 ```bash
 bun add @lewishowles/cli-style
@@ -52,13 +60,15 @@ uv add "lewishowles-cli-style @ git+https://github.com/lewishowles/cli-style.git
 
 Swift projects can add `adapters/swift` as a local package dependency and use its `CliStyle` product.
 
-The Bash, Python, and Swift adapters all call the `cli-style` binary. If your project already uses Node or Bun, add this package as a dev dependency and use its binary. Otherwise, put the standalone binary on `PATH`:
+The Bash, Python, and Swift adapters look for `cli-style` on `PATH`. The command from the JavaScript package also needs Node.js 20 or newer on `PATH`. To select a command installed inside your project, set `CLI_STYLE_BIN` in Bash, pass `binary=` in Python, or pass `binary:` in Swift's `CliStyleOptions`.
+
+To use the standalone binary, add its directory to `PATH`.
 
 ```bash
 export PATH="/path/to/cli-style/bin:$PATH"
 ```
 
-Build a standalone binary when a repo should not need Bun at runtime:
+Use Bun to build and check a standalone binary:
 
 ```bash
 bun run build:binary

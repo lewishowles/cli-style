@@ -1,4 +1,4 @@
-import { execFile, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import {
 	cpSync,
 	mkdirSync,
@@ -17,6 +17,16 @@ import { rendererNames } from "../../src/catalogue/renderer-catalogue.js";
 
 // Resolve the command and fixture files independently of the test runner's working directory.
 const projectRoot = join(import.meta.dir, "../..");
+
+// Ask Node for its absolute path because bun run can put Bun on PATH under the name node.
+const nodePath = execFileSync("node", ["-p", "process.versions.bun ? '' : process.execPath"], {
+	encoding: "utf8",
+}).trim();
+
+if (!nodePath) {
+	throw new Error("The command-line tests require Node.js on PATH.");
+}
+
 // Use a stable terminal width and profile when asserting redirected output.
 const terminalEnv = { ...process.env, CI: "0", COLUMNS: "100", FORCE_COLOR: "0", NO_COLOR: "1" };
 
@@ -265,7 +275,7 @@ describe("Command help", () => {
 	test("Shows render help while standard input is still open", async () => {
 		// execFile leaves its input pipe open, so a read from stdin would hit the timeout.
 		const { stderr, stdout } = await promisify(execFile)(
-			process.execPath,
+			nodePath,
 			[join(projectRoot, "bin/cli-style.js"), "render", "status", "--help"],
 			{ cwd: projectRoot, env: terminalEnv, killSignal: "SIGKILL", timeout: 2_000 },
 		);
@@ -285,7 +295,7 @@ describe("Command help", () => {
 			symlinkSync(join(projectRoot, "bin/cli-style.js"), join(directory, "cli-style"));
 
 			// The linked command comes first, so the shell cannot pick an installed cli-style instead.
-			const path = [directory, dirname(process.execPath), process.env.PATH].join(delimiter);
+			const path = [directory, dirname(nodePath), process.env.PATH].join(delimiter);
 
 			const result = spawnSync("sh", ["-c", renderExample], {
 				cwd: projectRoot,
@@ -307,6 +317,34 @@ describe("Command help", () => {
 			rmSync(directory, { force: true, recursive: true });
 		}
 	});
+});
+
+test("Renders a status when started directly with only Node on PATH", () => {
+	// The search path contains only the Node link, even if Bun is installed next to Node.
+	const directory = mkdtempSync(join(tmpdir(), "cli-style-node-only-"));
+
+	try {
+		symlinkSync(nodePath, join(directory, "node"));
+
+		// Start the executable directly so the operating system selects the interpreter.
+		const result = spawnSync(join(projectRoot, "bin/cli-style.js"), ["render", "status"], {
+			cwd: projectRoot,
+			encoding: "utf8",
+			env: { ...terminalEnv, PATH: directory },
+			input: '{"type":"success","label":"Build passed"}',
+			killSignal: "SIGKILL",
+			timeout: 2_000,
+		});
+
+		expect(result.error).toBeUndefined();
+		expect({ exitCode: result.status, stderr: result.stderr, stdout: result.stdout }).toEqual({
+			exitCode: 0,
+			stderr: "",
+			stdout: expect.stringContaining("Build passed"),
+		});
+	} finally {
+		rmSync(directory, { force: true, recursive: true });
+	}
 });
 
 describe("Root usage errors", () => {
@@ -1039,7 +1077,7 @@ test("Reports broken command imports and unexpected failures while root help rem
  */
 function runCli(args, { env = terminalEnv, input = "", root = projectRoot } = {}) {
 	// A hung process fails the test instead of waiting for terminal input.
-	const result = spawnSync(process.execPath, [join(root, "bin/cli-style.js"), ...args], {
+	const result = spawnSync(nodePath, [join(root, "bin/cli-style.js"), ...args], {
 		cwd: root,
 		encoding: "utf8",
 		env,
@@ -1083,7 +1121,7 @@ function runCliWithTerminalInput(
 
 	// Set the search path inside the shell so script still runs from the test runner's path.
 	const command = `export PATH="$CLI_STYLE_TEST_PATH"; exec "$@" > "$CLI_STYLE_TEST_STDOUT"${inputRedirect}${errorRedirect}`;
-	const shellArgs = ["/bin/sh", "-c", command, "sh", process.execPath, "bin/cli-style.js", ...args];
+	const shellArgs = ["/bin/sh", "-c", command, "sh", nodePath, "bin/cli-style.js", ...args];
 
 	try {
 		const result = spawnSync("script", pseudoTerminalArgs(shellArgs), {
@@ -1139,8 +1177,8 @@ function runRenderWithTerminalError(input, env) {
 	const stdoutPath = join(directory, "stdout");
 	// Pass the input as a separate shell argument so the shell leaves it intact.
 	const command = 'printf "%s" "$3" | "$1" bin/cli-style.js render chip > "$2"';
-	// Pass the CLI path, output path and input to the shell as positional arguments.
-	const shellArgs = ["sh", "-c", command, "sh", process.execPath, stdoutPath, input];
+	// Pass the Node path, output path and input to the shell as positional arguments.
+	const shellArgs = ["sh", "-c", command, "sh", nodePath, stdoutPath, input];
 
 	try {
 		// script reads the controlling end of the pseudo-terminal while the CLI runs.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+- BREAKING: Starting the installed `cli-style` command directly now requires Node.js 20 or newer. Without Node.js, use the standalone binary, `bunx --bun @lewishowles/cli-style`, or `bun run --bun <script>` for package scripts that use the command. A leading `--` before the command name is now reported as an unexpected argument.
+
 ## 0.21.0 - 2026-12-29
 
 ### Breaking changes
