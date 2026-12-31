@@ -6,6 +6,7 @@ enum PlainText {
 	private static let layouts: [String: ([String: Any]) -> String] = [
 		"agent-transcript": agentTranscript,
 		"audit-finding": auditFinding,
+		"bar-chart": barChart,
 		"bullet-list": bulletList,
 		"chip": chip,
 		"command-result": commandResult,
@@ -21,12 +22,15 @@ enum PlainText {
 		"labelled-line": labelledLine,
 		"next-step-block": nextStepBlock,
 		"panel": panel,
+		"progress-bar": progressBar,
 		"quote-block": quoteBlock,
 		"row": row,
 		"row-group": rowGroup,
 		"span": span,
+		"sparkline": sparkline,
 		"status": status,
 		"step": step,
+		"step-progress": stepProgress,
 		"table": table,
 		"task-summary": taskSummary,
 	]
@@ -492,7 +496,7 @@ enum PlainText {
 	/// Mark a step with its position or result in the workflow.
 	///
 	/// - Parameter data: The optional label and state.
-	private static func step(_ data: [String: Any]) -> String {
+	static func step(_ data: [String: Any]) -> String {
 		// Step states take precedence over shared result states.
 		let state = plainValue(data["state"] ?? "pending")
 		let marker = stepMarkers[state] ?? statusTokens[state]?.marker ?? "?"

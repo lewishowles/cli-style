@@ -20,6 +20,56 @@ extension PlainText {
 		(value as? NSNumber).flatMap { Int(exactly: $0.doubleValue.rounded(.towardZero)) }
 	}
 
+	/// Read a finite number, or return nil for booleans and other values.
+	///
+	/// - Parameter value: A field that may contain a number.
+	static func finiteNumber(_ value: Any?) -> NSNumber? {
+		// Foundation booleans can cast to numbers, including zero and one.
+		guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+			number.doubleValue.isFinite
+		else {
+			return nil
+		}
+
+		return number
+	}
+
+	/// Show a whole number without a trailing decimal zero, or return empty text.
+	///
+	/// - Parameter value: A field that accepts a whole number.
+	static func wholeNumberText(_ value: Any?) -> String {
+		guard let number = finiteNumber(value),
+			number.doubleValue.rounded(.towardZero) == number.doubleValue
+		else {
+			return ""
+		}
+
+		return numberText(number)
+	}
+
+	/// Show a finite number without a trailing decimal zero.
+	/// Whole floating-point values below 1e16 in magnitude use decimal digits.
+	///
+	/// - Parameter number: A validated number from the renderer data.
+	static func numberText(_ number: NSNumber) -> String {
+		// Keep the original integer digits even when a Double cannot represent them.
+		let numberType = String(cString: number.objCType)
+		guard numberType == "d" || numberType == "f" else {
+			return number.stringValue
+		}
+
+		// Match Python's notation for whole values below 1e16 and retain the sign of zero.
+		let decimal = number.doubleValue
+		if decimal != 0, abs(decimal) < 1e16, let integer = Int64(exactly: decimal) {
+			return String(integer)
+		}
+
+		// Keep the shortest floating-point text for fractions and larger values.
+		let text = String(decimal)
+
+		return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
+	}
+
 	/// Pad text to a minimum number of terminal columns.
 	///
 	/// - Parameter text: The text to align.

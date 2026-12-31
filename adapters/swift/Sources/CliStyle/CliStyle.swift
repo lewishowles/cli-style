@@ -75,8 +75,8 @@ public enum CliStyle {
 	/// - Parameter renderer: Stable renderer name accepted by `cli-style render`.
 	/// - Parameter data: JSON-serialisable renderer input.
 	/// - Parameter options: Render options including binary path and output flags.
-	/// - Returns: The rendered text. If the command is missing or cannot start, renderers without
-	///   a plain layout return indented field lines.
+	/// - Returns: The rendered text. If the command is missing or cannot start, only renderer names
+	///   without their own plain layout return sorted, indented fields.
 	/// - Throws: `CliStyleError.notFound` if the command is missing or cannot start and
 	///   `options.throwsWhenMissing` is set. Invalid input and other render failures also throw.
 	public static func render(

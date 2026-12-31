@@ -1,4 +1,3 @@
-import CoreFoundation
 import Foundation
 
 /// Lay out reports using the same sections as the Python adapter.
@@ -210,32 +209,5 @@ extension PlainText {
 	/// - Parameter value: The candidate list of report entries.
 	private static func reportBullets(_ value: Any?) -> String {
 		bulletList(["items": reportStrings(value)])
-	}
-
-	/// Show a whole number without a trailing decimal zero.
-	///
-	/// - Parameter value: A field that accepts a whole number.
-	/// - Returns: The number as text, or empty text for fractions, booleans, non-finite numbers and other types.
-	static func wholeNumberText(_ value: Any?) -> String {
-		// Foundation booleans can cast to numbers, including zero and one.
-		guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID()
-		else {
-			return ""
-		}
-
-		// Preserve integer precision without converting through a floating-point value.
-		let numberType = String(cString: number.objCType)
-		guard numberType == "d" || numberType == "f" else {
-			return number.stringValue
-		}
-
-		let decimal = number.doubleValue
-		guard decimal.isFinite, decimal.rounded(.towardZero) == decimal else {
-			return ""
-		}
-
-		let text = String(decimal)
-
-		return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
 	}
 }

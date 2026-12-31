@@ -33,6 +33,7 @@ const swiftAdapterSources = [
 	join(swiftAdapterPath, "CliStyle.swift"),
 	swiftWrappersPath,
 	join(swiftAdapterPath, "PlainText.swift"),
+	join(swiftAdapterPath, "PlainTextCharts.swift"),
 	join(swiftAdapterPath, "PlainTextDiff.swift"),
 	join(swiftAdapterPath, "PlainTextReports.swift"),
 	join(swiftAdapterPath, "PlainTextValues.swift"),
@@ -2170,6 +2171,55 @@ describe("Adapter smoke tests", () => {
 
 		// Keep a group per renderer so individual cases can be compared by index.
 		const plainLayoutCases = {
+			"progress-bar": [
+				{ value: 25, max: 100, barWidth: 8 },
+				{ value: 8, max: 1, barWidth: 4 },
+				{ value: -1.5, max: 2.5, barWidth: -2 },
+				{ value: 0.5, max: 2, barWidth: 2.75 },
+				{ value: 0.49999999999999994, max: 1, barWidth: 1 },
+				{ value: 0.5, max: 100, barWidth: 3 },
+				{ value: 5, max: 0 },
+				{ value: 2, max: -10 },
+				{ value: true, max: false, barWidth: true },
+				{ value: "25", max: "100", barWidth: "8" },
+				{},
+			],
+			"step-progress": [
+				{ steps: ["Read", "", true, "Write", "Review"], current: 1.75 },
+				{ steps: ["Read", "Write"], current: -8 },
+				{ steps: ["Read", "Write"], current: 1e30 },
+				{ steps: ["Read", "Write"], current: true },
+				{ steps: ["Read", "Write"], current: "1" },
+				{ steps: ["", null, 3], current: 2 },
+				{},
+			],
+			"bar-chart": [
+				{
+					barWidth: 4.75,
+					rows: [
+						{ label: "運\tA", value: -4 },
+						{ label: "B", value: 1.5 },
+						{ label: "Zero", value: 0 },
+						{ label: "Skip boolean", value: true },
+						{ label: "Skip text", value: "4" },
+						{ label: true, value: 1 },
+						{ label: "", value: 1 },
+						null,
+					],
+				},
+				{ rows: [{ label: "Half", value: 0.5 }], barWidth: 1 },
+				{ rows: [{ label: "Default width", value: -3 }], barWidth: false },
+				{ rows: [{ label: "Missing value" }] },
+				{},
+			],
+			sparkline: [
+				{ values: [3, -9.5, 4.25], label: "Builds" },
+				{ values: [2, 1], label: true },
+				{ values: [1, true, 2] },
+				{ values: [1, null, 2] },
+				{ values: [] },
+				{ values: "1,2" },
+			],
 			"diff-block": [
 				{
 					title: "Update catalogue",
@@ -2394,6 +2444,12 @@ struct Runner {
 			"unknownStep": CliStyle.step(label: "Install", state: "unsupported", options: options),
 			"zeroExitCode": CliStyle.render("command-result", data: ["result": "success", "exitCode": NSNumber(value: 0.0)], options: options),
 			"nonFiniteExitCode": CliStyle.render("command-result", data: ["result": "failed", "exitCode": Double.infinity], options: options),
+			"oversizedBarWidth": CliStyle.render("progress-bar", data: ["value": 50, "barWidth": 1e30], options: options),
+			"nonFiniteProgress": CliStyle.render("progress-bar", data: ["value": Double.nan, "max": Double.infinity, "barWidth": Double.infinity], options: options),
+			"nonFiniteStepPosition": CliStyle.render("step-progress", data: ["steps": ["Read", "Write"], "current": Double.infinity], options: options),
+			"nonFiniteSparkline": CliStyle.sparkline(values: [1, .nan, 2], options: options),
+			"wholeDoubleSparkline": CliStyle.sparkline(values: [9_999_999_999_999_998.0, -9_999_999_999_999_998.0], options: options),
+			"largeProgressCount": CliStyle.progressBar(max: 9_007_199_254_740_993, value: 9_007_199_254_740_992, barWidth: 1, options: options),
 		]
 
 		// Read the same JSON records as the Python fallback.
@@ -2496,6 +2552,10 @@ struct Runner {
 			expect(wrappers.chip).toBe("[New]");
 			expect(wrappers.divider).toBe("Results ");
 			expect(wrappers.step).toBe("... Install");
+			expect(wrappers.progressBar).toBe("[#-------------------] 4% (4/100)");
+			expect(wrappers.stepProgress).toBe("1/2 ... Build\n2/2 - Publish");
+			expect(wrappers.barChart).toBe("Builds  #################### 4");
+			expect(wrappers.sparkline).toBe("latest=4 min=3 max=9");
 
 			expect(parity["command-result"][0]).toBe(
 				[
@@ -2535,6 +2595,12 @@ struct Runner {
 				unknownStep: "? Install",
 				zeroExitCode: "Command result\n\nOK Success\n\nExit code  0",
 				nonFiniteExitCode: "Command result\n\nx Failed",
+				oversizedBarWidth: "[##########----------] 50% (50/100)",
+				nonFiniteProgress: "[--------------------] 0% (0/100)",
+				nonFiniteStepPosition: "1/2 ... Read\n2/2 - Write",
+				nonFiniteSparkline: "",
+				wholeDoubleSparkline: "latest=-9999999999999998 min=-9999999999999998 max=9999999999999998",
+				largeProgressCount: "[#] 100% (9007199254740992/9007199254740993)",
 			});
 		} finally {
 			rmSync(directory, { force: true, recursive: true });
