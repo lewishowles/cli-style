@@ -32,6 +32,7 @@ from ._wrappers import (
 	task_summary,
 )
 from .core import (
+	CliStyle,
 	CliStyleError,
 	CliStyleNotFoundError,
 	CliStyleRenderError,
@@ -40,6 +41,7 @@ from .core import (
 )
 
 __all__ = [
+	"CliStyle",
 	"CliStyleError",
 	"CliStyleNotFoundError",
 	"CliStyleRenderError",

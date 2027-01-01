@@ -10,17 +10,26 @@ python -m pip install lewishowles-cli-style
 
 The package supports Python 3.9 and later. The installed distribution is named `lewishowles-cli-style`, and you import it as `cli_style`.
 
-Rendering happens in the separate `cli-style` binary, so that needs to be on your `PATH`. The [main readme](https://github.com/lewishowles/cli-style#install) covers the ways to install it.
+The separate `cli-style` command produces styled output. The [main README](https://github.com/lewishowles/cli-style#install) covers how to install it.
 
 ## Usage
 
-```python
-from cli_style import render
+Create a `CliStyle` instance and pass a renderer name and a dictionary of JSON-compatible fields to `render()`.
 
-print(render("status", {"type": "success", "label": "Build passed"}))
+```python
+from cli_style import CliStyle
+
+ui = CliStyle(options=["--width", "80", "--no-colour"])
+print(ui.render("status", {"type": "success", "label": "Build passed"}))
 ```
 
-If the `cli-style` command is missing or cannot start, the rendering functions return readable plain text. Sparklines show only the latest, minimum and maximum values. The same layouts apply when you call a renderer through `render()`. Pass `raise_on_missing=True` to raise `CliStyleNotFoundError` instead. When the command cannot start, the error includes the reason. A command that starts and rejects the request raises `CliStyleRenderError`.
+Pass CLI flags and values as separate strings. The command receives the default options first, followed by any `options=` passed to `render()`. For example, `ui.render("table", data, options=["--width", "120"])` uses a width of 120 columns.
+
+The adapter looks for `cli-style` on `PATH`. Set `binary=` on `CliStyle` to use a different command name or path. If the command is missing or cannot start, `render()` returns indented JSON in the original field order and warns on standard error once per process. Set `raise_on_missing=True` to raise `CliStyleNotFoundError` without a warning. If the command rejects a render request, the adapter raises `CliStyleRenderError`.
+
+### Named functions
+
+The module-level `render()` and named functions still accept their keyword settings.
 
 Use `row()` for one labelled value or `row_group()` to align several values. Both accept `wrap=False` to keep values on one line and `wrap_width` to set the width used when wrapping. `row_group()` also accepts `label_colour`, `value_colour`, and `separator` as defaults for its rows:
 

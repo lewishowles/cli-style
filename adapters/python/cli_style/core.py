@@ -8,9 +8,13 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from threading import Lock
 from typing import Any, Sequence
 
-from ._plain_text import render_plain_text
+# Serialise the first warning across adapter instances and threads.
+_missing_command_warning_lock = Lock()
+# Later fallbacks return JSON without repeating the warning.
+_missing_command_warning_written = False
 
 
 class CliStyleError(RuntimeError):
@@ -25,18 +29,110 @@ class CliStyleRenderError(CliStyleError):
 	"""Raised when cli-style rejects a render request."""
 
 
-def resolve_subprocess_environment() -> dict[str, str]:
-	"""Resolve the child environment while preserving caller controls."""
-	environment = os.environ.copy()
+class CliStyle:
+	"""Render terminal output through cli-style, with JSON when the command is unavailable."""
 
-	if (
-		sys.stdout.isatty()
-		and "FORCE_COLOR" not in environment
-		and "NO_COLOR" not in environment
-	):
-		environment["FORCE_COLOR"] = "1"
+	def __init__(
+		self,
+		options: Sequence[str] = (),
+		binary: str = "cli-style",
+		raise_on_missing: bool = False,
+	) -> None:
+		"""Set the default arguments and choose how to handle an unavailable command.
 
-	return environment
+		Args:
+			options: CLI arguments sent before the arguments supplied to each render.
+			binary: The executable path or command name to look up on PATH.
+			raise_on_missing: Raise CliStyleNotFoundError if the command is unavailable.
+		"""
+		# Keep the original defaults if the caller edits its options list.
+		self._options = tuple(options)
+		# Look up this command on each render so changes to PATH still apply.
+		self._binary = binary
+		# Strict callers need an error they can handle when rendering is unavailable.
+		self._raise_on_missing = raise_on_missing
+
+	def render(
+		self,
+		renderer: str,
+		data: dict[str, Any],
+		options: Sequence[str] = (),
+	) -> str:
+		"""Render a dictionary through cli-style.
+
+		Args:
+			renderer: The renderer name accepted by cli-style render.
+			data: JSON-serialisable fields for the renderer.
+			options: CLI arguments sent unchanged after the default arguments.
+
+		Returns:
+			The rendered text, or indented JSON when the command is unavailable.
+
+		Raises:
+			TypeError: The data is not a dictionary or contains an unsupported type.
+			ValueError: The renderer name is invalid or the data cannot be encoded as JSON.
+			CliStyleNotFoundError: The command is unavailable and strict handling is enabled.
+			CliStyleRenderError: The command reports a render failure.
+		"""
+		if not isinstance(renderer, str) or renderer == "":
+			raise ValueError("renderer must be a non-empty string")
+
+		if not isinstance(data, dict):
+			raise TypeError("data must be a dict")
+
+		# Validate the JSON input before choosing between the command and fallback.
+		payload = json.dumps(data, allow_nan=False)
+
+		try:
+			# Allow callers to select a command by name or executable path.
+			resolved_binary = resolve_binary(self._binary)
+		except CliStyleNotFoundError:
+			if self._raise_on_missing:
+				raise
+
+			return _render_json_fallback(data)
+
+		# Preserve argument order so call options can override defaults.
+		command = [resolved_binary, "render", renderer, *self._options, *options]
+		# Pass through terminal settings and any explicit colour controls.
+		environment = resolve_subprocess_environment()
+
+		try:
+			# Capture the rendered text and any diagnostic for the caller.
+			result = subprocess.run(
+				command,
+				capture_output=True,
+				check=False,
+				env=environment,
+				input=payload,
+				text=True,
+			)
+		except OSError as error:
+			if self._raise_on_missing:
+				raise CliStyleNotFoundError(
+					f"cli-style could not start. {error}"
+				) from error
+
+			return _render_json_fallback(data)
+
+		if result.returncode != 0:
+			# Include the exit code when the command provides no diagnostic.
+			message = (
+				result.stderr.strip()
+				or f"cli-style render failed with exit code {result.returncode}"
+			)
+
+			# Shells and launchers use these exit codes when they cannot invoke a command.
+			if result.returncode in (126, 127):
+				if self._raise_on_missing:
+					raise CliStyleNotFoundError(f"cli-style could not start. {message}")
+
+				return _render_json_fallback(data)
+
+			raise CliStyleRenderError(message)
+
+		# Remove the command's newline and preserve any newlines from the renderer.
+		return result.stdout.removesuffix("\n")
 
 
 def render(
@@ -52,98 +148,89 @@ def render(
 	extra_args: Sequence[str] | None = None,
 	raise_on_missing: bool = False,
 ) -> str:
-	"""Render JSON-serialisable data through ``cli-style render``.
+	"""Render through cli-style with the keyword options used by the named functions.
 
-	When the command is missing or cannot start, return a plain-text rendering
-	of the data unless ``raise_on_missing`` is set.
+	Args:
+		renderer: The renderer name accepted by cli-style render.
+		data: JSON-serialisable fields for the renderer.
+		binary: The executable path or command name to look up on PATH.
+		profile: The output profile.
+		width: The terminal width in columns.
+		plain: Disable colour and Unicode output.
+		no_colour: Disable colour output.
+		no_unicode: Use ASCII symbols.
+		extra_args: CLI arguments sent after the other options.
+		raise_on_missing: Raise CliStyleNotFoundError if the command is unavailable.
 
-	:param renderer: Stable renderer name accepted by the cli-style binary.
-	:param data: JSON-serialisable renderer input.
-	:param binary: Binary path or command name.
-	:param profile: Optional output profile.
-	:param width: Optional terminal width.
-	:param plain: Disable terminal colour and Unicode output.
-	:param no_colour: Disable terminal colour output.
-	:param no_unicode: Disable Unicode output.
-	:param extra_args: Additional flags passed to the binary.
-	:param raise_on_missing: Raise ``CliStyleNotFoundError`` when the command is
-		missing or cannot start, instead of returning plain text.
+	Returns:
+		The rendered text, or indented JSON when the command is unavailable.
+
+	Raises:
+		TypeError: The data is not a dictionary or contains an unsupported type.
+		ValueError: The renderer name is invalid or the data cannot be encoded as JSON.
+		CliStyleNotFoundError: The command is unavailable and strict handling is enabled.
+		CliStyleRenderError: The command reports a render failure.
 	"""
-	if not isinstance(renderer, str) or renderer == "":
-		raise ValueError("renderer must be a non-empty string")
-
-	if not isinstance(data, dict):
-		raise TypeError("data must be a dict")
-
-	try:
-		resolved_binary = resolve_binary(binary)
-	except CliStyleNotFoundError:
-		if raise_on_missing:
-			raise
-
-		return render_plain_text(renderer, data)
-
-	command = [resolved_binary, "render", renderer]
+	# Keep these flags in the original order so extra arguments can override them.
+	options: list[str] = []
 
 	if profile is not None:
-		command.extend(["--profile", profile])
+		options.extend(["--profile", profile])
 
 	if width is not None:
-		command.extend(["--width", str(width)])
+		options.extend(["--width", str(width)])
 
 	if plain:
-		command.append("--plain")
+		options.append("--plain")
 
 	if no_colour:
-		command.append("--no-colour")
+		options.append("--no-colour")
 
 	if no_unicode:
-		command.append("--no-unicode")
+		options.append("--no-unicode")
 
 	if extra_args is not None:
-		command.extend(extra_args)
+		options.extend(extra_args)
 
-	# Resolve terminal settings before attempting to launch the command.
-	environment = resolve_subprocess_environment()
-	# The command reads the renderer's fields as JSON from standard input.
-	payload = json.dumps(data)
+	return CliStyle(options, binary, raise_on_missing).render(renderer, data)
 
-	try:
-		# Capture the command's output so it can be returned or raised to the caller.
-		result = subprocess.run(
-			command,
-			capture_output=True,
-			check=False,
-			env=environment,
-			input=payload,
-			text=True,
-		)
-	except OSError as error:
-		if raise_on_missing:
-			raise CliStyleNotFoundError(
-				f"cli-style could not start. {error}"
-			) from error
 
-		return render_plain_text(renderer, data)
+def _render_json_fallback(data: dict[str, Any]) -> str:
+	"""Return the input as readable JSON and warn on the first fallback.
 
-	if result.returncode != 0:
-		# Include the exit code when the command provides no diagnostic.
-		message = (
-			result.stderr.strip()
-			or f"cli-style render failed with exit code {result.returncode}"
-		)
+	Args:
+		data: The renderer input that has already been checked for JSON compatibility.
 
-		# Shells and launchers use these codes when they cannot invoke a command.
-		if result.returncode in (126, 127):
-			if raise_on_missing:
-				raise CliStyleNotFoundError(f"cli-style could not start. {message}")
+	Returns:
+		Indented JSON in the original field order.
+	"""
+	global _missing_command_warning_written
 
-			return render_plain_text(renderer, data)
+	# Leave non-ASCII text readable when the caller prints the returned JSON.
+	payload = json.dumps(data, allow_nan=False, ensure_ascii=False, indent=2)
 
-		raise CliStyleRenderError(message)
+	with _missing_command_warning_lock:
+		if not _missing_command_warning_written:
+			sys.stderr.write(
+				"Warning: the cli-style command is not available, so this output is unstyled.\n"
+			)
+			_missing_command_warning_written = True
 
-	# Remove the command's newline and preserve any newlines from the renderer.
-	return result.stdout.removesuffix("\n")
+	return payload
+
+
+def resolve_subprocess_environment() -> dict[str, str]:
+	"""Resolve the child environment while preserving caller controls."""
+	environment = os.environ.copy()
+
+	if (
+		sys.stdout.isatty()
+		and "FORCE_COLOR" not in environment
+		and "NO_COLOR" not in environment
+	):
+		environment["FORCE_COLOR"] = "1"
+
+	return environment
 
 
 def resolve_binary(binary: str) -> str:

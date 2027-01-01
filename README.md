@@ -60,7 +60,7 @@ uv add "lewishowles-cli-style @ git+https://github.com/lewishowles/cli-style.git
 
 Swift projects can add `adapters/swift` as a local package dependency, create a `CliStyle` value and call any renderer with its `render()` method.
 
-The Bash, Python, and Swift adapters look for `cli-style` on `PATH`. The command from the JavaScript package also needs Node.js 20 or newer on `PATH`. To select a command installed inside your project, set `CLI_STYLE_BIN` in Bash, pass `binary=` in Python, or pass `binary:` in Swift's `CliStyleOptions`.
+The Bash, Python, and Swift adapters look for `cli-style` on `PATH`. The command from the JavaScript package also needs Node.js 20 or newer on `PATH`. To select a command installed inside your project, set `CLI_STYLE_BIN` in Bash, pass `binary=` to `CliStyle` in Python, or pass `binary:` to `CliStyle` in Swift.
 
 To use the standalone binary, add its directory to `PATH`.
 
@@ -154,7 +154,7 @@ ui.print(
 
 The renderer capitalises section headings, starts every description in a section at the same column, and wraps the tagline, descriptions and hint to the terminal width. When that column would be narrower than 20 characters, each description moves onto its own line under its term. A row can also take an `annotation`, shown dimmed after its description. Usage and example lines start with a `%` prompt, dim their `<value>` and `[optional]` parts, and never wrap, so they can be copied whole. The `json` profile returns the input data unchanged. `cli-style --help` and every command's `--help` use the same layout. Run `cli-style gallery --fixture help --variants` to see it under each gallery variant.
 
-Pass the same content to `cli-style render help` as JSON on stdin, use `cli_style.help(...)` in Python, or call `try ui.render("help", data)` on a `CliStyle` value in Swift. Rendering help through the command or an adapter needs `cli-style` 0.21.0 or later. `ui.text` and the `accent` option are available only in JavaScript.
+Pass the same content to `cli-style render help` as JSON on stdin, call `ui.render("help", data)` on a Python `CliStyle` instance, or call `try ui.render("help", data)` on a `CliStyle` value in Swift. Rendering help through the command or an adapter needs `cli-style` 0.21.0 or later. `ui.text` and the `accent` option are available only in JavaScript.
 
 For renderers that accept a `width` field, the width in the JSON payload takes priority. Otherwise, `cli-style render` uses the first available value from `--width`, `stdout.columns`, a positive `COLUMNS`, and the default of `80`, in that order.
 
@@ -231,62 +231,42 @@ JSON
 
 ### Python
 
-Install the package as described in [Install](#install), then import the generic `render()` helper or convenience functions:
+Install the package as described in [Install](#install). Create a `CliStyle` instance and pass a renderer name and a dictionary of JSON-compatible fields to `render()`.
 
 ```python
-from cli_style import status, row, span, hint, divider
+from cli_style import CliStyle
 
-kwargs = {"binary": "./bin/cli-style.js", "plain": True}
-
-print(status("success", "Build passed", "184 tests", **kwargs))
-print(row("Workspace", "/path/to/project", **kwargs))
-print(row("Bundle", "over budget", "failed", **kwargs))
-command = span("npm run docs:readme", "info", **kwargs)
-print(hint(f"Run {command} before release", **kwargs))
-print(divider("Project setup", **kwargs))
+ui = CliStyle(options=["--width", "80", "--no-colour"])
+print(ui.render("status", {"type": "success", "label": "Build passed", "detail": "184 tests"}))
 ```
 
-Convenience functions build the renderer payload internally, so callers pass plain Python strings without hand-building JSON.
+Use `binary=` to select a different command name or executable path. If the command is missing or cannot start, `render()` returns indented JSON in the original field order and warns on standard error once per process. Set `raise_on_missing=True` on `CliStyle` to raise `CliStyleNotFoundError` without a warning. If the command rejects a render request, the adapter raises `CliStyleRenderError`.
 
-Use `help()` to build a command's help screen. Add an `annotation` to an option row to show its default value after the description.
+Use the `help` renderer to build a command's help screen. Add an `annotation` to an option row to show its default value after the description.
 
 ```python
-from cli_style import help
-
-print(help(
-	title="project-tool",
-	usage=["project-tool check <path> [options]"],
-	sections=[
-		{
-			"heading": "options",
-			"rows": [
-				{
-					"term": "--format <name>",
-					"description": "Choose the report format.",
-					"annotation": "(default: text)",
-				},
-			],
-		},
-	],
+print(ui.render(
+	"help",
+	{
+		"title": "project-tool",
+		"usage": ["project-tool check <path> [options]"],
+		"sections": [
+			{
+				"heading": "options",
+				"rows": [
+					{
+						"term": "--format <name>",
+						"description": "Choose the report format.",
+						"annotation": "(default: text)",
+					},
+				],
+			},
+		],
+	},
 ))
 ```
 
-Pass `binary=` when `cli-style` is not on `PATH`. The generic `render()` helper remains for aggregate patterns or multi-item fields:
-
-```python
-from cli_style import render
-
-output = render(
-	"diagnostic-report",
-	{
-		"title": "Release checks",
-		"checks": [{"name": "README", "result": "success"}],
-	},
-	profile="diagnostic",
-)
-
-print(output)
-```
+The module-level `render()` and named functions such as `status()` and `row()` still accept their keyword settings. Named functions build the renderer fields from their arguments.
 
 ### Swift
 
@@ -323,7 +303,7 @@ The adapter finds `cli-style` on `PATH` by default. Set `binary:` when creating 
 
 ## Available renderers
 
-Use the renderer names below with `cli-style render`, `cli_style_render`, Python `render()` and the `render()` method on a Swift `CliStyle` value. JavaScript uses camel-case function names.
+Use the renderer names below with `cli-style render`, `cli_style_render` and the `render()` method on `CliStyle` in Python and Swift. JavaScript uses camel-case function names.
 
 | Renderer              | JavaScript                            | Bash helper                          | Python helper                      | Purpose                                                         |
 | --------------------- | ------------------------------------- | ------------------------------------ | ---------------------------------- | --------------------------------------------------------------- |
@@ -353,11 +333,9 @@ Use the renderer names below with `cli-style render`, `cli_style_render`, Python
 | `diff-block`          | `diffBlock(diff, options)`            | Use `cli_style_render`               | Use `render("diff-block", ...)`    | Structured added, removed, context, and header lines.           |
 | `quote-block`         | `quoteBlock(quote, options)`          | Use `cli_style_render`               | `quote_block(lines, title, width)` | Output lines with a left marker and optional heading.           |
 
-In Python, use `render("<renderer>", data, ...)` for aggregate patterns (`diagnostic-report`, `agent-transcript`, `compact-data-table`) or any renderer with multi-item fields. In Swift, call `render("<renderer>", data)` on a `CliStyle` value for every renderer.
-
 ## Primitive data shapes
 
-Use these shapes with `cli-style render`, `cli_style_render`, Python `render()`, or the `render()` method on a Swift `CliStyle` value. JavaScript callers pass the listed function arguments directly.
+Use these shapes with `cli-style render`, `cli_style_render`, or the `render()` method on `CliStyle` in Python and Swift. JavaScript callers pass the listed function arguments directly.
 
 ### `status`
 
@@ -654,9 +632,10 @@ JSON
 Python:
 
 ```python
-from cli_style import render
+from cli_style import CliStyle
 
-output = render(
+ui = CliStyle()
+output = ui.render(
 	"diagnostic-report",
 	{
 		"title": "Release checks",
@@ -681,7 +660,7 @@ output = render(
 			"Reduce package size, or raise the budget with a release-note-worthy reason.",
 		],
 	},
-	profile="diagnostic",
+	options=["--profile", "diagnostic"],
 )
 ```
 
@@ -789,15 +768,20 @@ Run `cli-style render --help` for the options shared by the Bash rendering funct
 
 ### Python options
 
-| Argument     | Purpose                                          |
-| ------------ | ------------------------------------------------ |
-| `profile`    | Render with a named profile.                     |
-| `width`      | Override detected output width.                  |
-| `plain`      | Disable colour and Unicode decoration.           |
-| `no_colour`  | Disable ANSI colour.                             |
-| `no_unicode` | Use ASCII symbols.                               |
-| `binary`     | Path or command name for the `cli-style` binary. |
-| `extra_args` | Extra CLI arguments to pass through.             |
+Pass flags with their leading dashes and give each argument its own string. The command receives the instance's defaults first, followed by the call's options. For example, `ui.render("table", data, options=["--width", "120"])` overrides the default width of 80 columns. To omit a default flag for a render, create a second `CliStyle` instance with the flags you want.
+
+The module-level `render()` and named functions accept these keyword settings.
+
+| Argument           | Purpose                                                      |
+| ------------------ | ------------------------------------------------------------ |
+| `profile`          | Render with a named profile.                                 |
+| `width`            | Override detected output width.                              |
+| `plain`            | Disable colour and Unicode decoration.                       |
+| `no_colour`        | Disable ANSI colour.                                         |
+| `no_unicode`       | Use ASCII symbols.                                           |
+| `binary`           | Path or command name for the `cli-style` binary.             |
+| `extra_args`       | Extra CLI arguments to pass through.                         |
+| `raise_on_missing` | Raise `CliStyleNotFoundError` if the command is unavailable. |
 
 ### Swift options
 

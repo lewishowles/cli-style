@@ -26,7 +26,7 @@ const forcedColourEnv = {
 const swiftAdapterSource = "adapters/swift/Sources/CliStyle/CliStyle.swift";
 
 // Compare the whole stderr stream, including the warning's final newline.
-const swiftMissingCommandWarning =
+const missingCommandWarning =
 	"Warning: the cli-style command is not available, so this output is unstyled.\n";
 
 // Both adapters render the same command help, including an option with a default.
@@ -55,34 +55,22 @@ const helpContent = {
 };
 
 /**
- * Run a Python fallback fixture with a missing command and forced colour.
+ * Run a fresh Python process so the warning state starts empty for each test.
  *
  * @param  {string[]}  source
- *     Python lines that print one JSON result.
- * @returns  {*}
- *     The decoded fixture output.
+ *     Python source lines to execute.
+ * @param  {string[]}  args
+ *     Arguments supplied to the Python fixture via sys.argv.
+ * @returns  {object}
+ *     The exit status and captured streams.
  */
-function runPythonFallback(source) {
-	// The missing command path is absolute so it bypasses PATH lookup.
-	const script = [
-		"import json",
-		"from adapters.python import cli_style",
-		"missing = {'binary': '/missing/cli-style'}",
-		...source,
-	].join("\n");
-
-	// Capture stderr separately so unexpected diagnostics fail the fixture.
-	const result = spawnSync("python3", ["-c", script], {
+function runPython(source, args = []) {
+	return spawnSync("python3", ["-c", source.join("\n"), ...args], {
 		encoding: "utf8",
 		env: forcedColourEnv,
+		killSignal: "SIGKILL",
 		timeout: pythonSpawnTimeout,
 	});
-
-	expect(result.error).toBeUndefined();
-	expect(result.stderr).toBe("");
-	expect(result.status).toBe(0);
-
-	return JSON.parse(result.stdout);
 }
 
 /**
@@ -371,38 +359,24 @@ describe("Adapter smoke tests", () => {
 		expect(result.stderr).toBe("");
 	}, 30000);
 
-	// Python requires a dict but json.dumps writes NaN as a token that JSON does not allow.
-	test.each([
-		{ label: "float('nan')", message: /Render input must be valid JSON\./u },
-		{ label: "4", message: /\bTypeError:[\s\S]*\bat [^\r\n]*chip\.js:\d+:\d+/u },
-	])("Python adapter reports a plain diagnostic for chip label $label", ({ label, message }) => {
-		const result = spawnSync(
-			"python3",
-			[
-				"-c",
-				[
-					'"""Expose the CLI diagnostic as reported by the Python render API."""',
-					"import sys",
-					"from adapters.python.cli_style import CliStyleRenderError, render",
-					"try:",
-					`    render('chip', {'label': ${label}}, binary='./bin/cli-style.js')`,
-					"except CliStyleRenderError as error:",
-					"    sys.exit(str(error))",
-				].join("\n"),
-			],
-			{
-				encoding: "utf8",
-				env: forcedColourEnv,
-				killSignal: "SIGKILL",
-				timeout: pythonSpawnTimeout,
-			},
-		);
+	test("Python adapter raises the command's render diagnostic without colour", () => {
+		// The chip renderer rejects a numeric label after the command reads valid JSON.
+		const result = runPython([
+			"import sys",
+			"from adapters.python.cli_style import CliStyle, CliStyleRenderError",
+			"ui = CliStyle(binary='./bin/cli-style.js')",
+			"try:",
+			"    ui.render('chip', {'label': 4})",
+			"except CliStyleRenderError as error:",
+			"    sys.exit(str(error))",
+		]);
 
 		expect(result.error).toBeUndefined();
 		expect(result.status).toBe(1);
 		expect(result.stdout).toBe("");
-		expect(result.stderr).toMatch(message);
+		expect(result.stderr).toMatch(/\bTypeError:[\s\S]*\bat [^\r\n]*chip\.js:\d+:\d+/u);
 		expect(result.stderr).not.toContain("\u001b");
+		expect(result.stderr).not.toContain(missingCommandWarning);
 	});
 
 	test("Python package re-exports generated renderer wrappers", () => {
@@ -763,495 +737,153 @@ describe("Adapter smoke tests", () => {
 		expect(result.stderr).toBe("");
 	}, 30000);
 
-	test("Python adapter shows plain errors, help, hints and status when cli-style is missing", () => {
-		const result = spawnSync(
-			"python3",
+	test("Python forwards an unfamiliar renderer and preserves argument order", () => {
+		// The fixture echoes the arguments and payload, then leaves a newline in the render.
+		const script = "#!/bin/sh\nprintf '%s\\n' \"$@\"\n/bin/cat\nprintf '\\n\\n'\n";
+
+		// Exercise the class and both compatibility entry points against the same command.
+		const result = runPython(
 			[
-				"-c",
-				[
-					"from adapters.python.cli_style import CliStyleNotFoundError, error_block, help, hint, render, status",
-					"missing_binary = '/missing/cli-style'",
-					"print(error_block('Unknown command', ['No command named build.', 'Run project-tool --help.'], binary=missing_binary))",
-					"print(render('error-block', {}, binary=missing_binary))",
-					"print(render('error-block', {'title': 'Build failed', 'lines': ('Missing input.', 'Check the path.')}, binary=missing_binary))",
-					"print(help(",
-					"    title='project-tool',",
-					"    tagline='Manage projects.',",
-					"    usage=['project-tool <command>'],",
-					"    sections=[",
-					"        {'heading': 'commands', 'rows': [",
-					"            {'term': 'list', 'description': 'List projects.'},",
-					"            {'term': 'create', 'description': 'Create a project.\\nChoose a name.', 'annotation': '(interactive)'},",
-					"            {'term': '運', 'description': 'Show routes.'},",
-					"            {'term': 'info'},",
-					"        ]},",
-					"        {'heading': 'options', 'rows': []},",
-					"    ],",
-					"    examples=['project-tool list', 'project-tool create'],",
-					"    hint='Run project-tool <command> --help for details.\\nStart with list.',",
-					"    binary=missing_binary, width=20,",
-					"))",
-					"print(render('help', {'usage': 'project-tool', 'examples': 'project-tool list'}, binary=missing_binary))",
-					"print(help(title='project-tool', tagline='', hint='', binary=missing_binary))",
-					"print(hint('Try project-tool --help.\\nSee all commands.', binary=missing_binary))",
-					"print(render('hint', {'message': 'Check the path.', 'icon': '>'}, binary=missing_binary))",
-					"print(render('hint', {'message': 'Check the path.', 'icon': ''}, binary=missing_binary))",
-					"print(render('hint', {'message': 'Check the path.\\nTry again.', 'icon': '運'}, binary=missing_binary))",
-					"print(status('success', 'Build passed', '184 tests', binary=missing_binary))",
-					"for kind in ['failed', 'info', 'partial', 'skipped', 'success', 'unchanged', 'unknown', 'warning', 'passed']:",
-					"    print(render('status', {'type': kind}, binary=missing_binary))",
-					"try:",
-					"\trender('status', {}, binary=missing_binary, raise_on_missing=True)",
-					"except CliStyleNotFoundError as error:",
-					"\tprint(error)",
-					"else:",
-					"\traise SystemExit(1)",
-					"try:",
-					"\thelp(title='project-tool', binary=missing_binary, raise_on_missing=True)",
-					"except CliStyleNotFoundError as error:",
-					"\tprint(error)",
-					"else:",
-					"\traise SystemExit(1)",
-				].join("\n"),
+				"import json",
+				"import sys",
+				"from pathlib import Path",
+				"from tempfile import TemporaryDirectory",
+				"from adapters.python.cli_style import CliStyle, render, status",
+				"with TemporaryDirectory() as directory:",
+				"    binary = Path(directory) / 'cli-style'",
+				"    binary.write_text(sys.argv[1], encoding='utf-8')",
+				"    binary.chmod(0o700)",
+				"    ui = CliStyle(['--width', '80', '--profile', 'ci'], str(binary))",
+				"    direct = ui.render('future-renderer', {'label': 'Build'}, ['--future-mode', 'with spaces', '--profile=human', '--width', '120'])",
+				"    legacy = dict(binary=str(binary), profile='ci', width=80, plain=True, no_colour=True, no_unicode=True, extra_args=['--profile=human'], raise_on_missing=True)",
+				"    generic = render('status', {'type': 'success', 'label': 'Build', 'detail': ''}, **legacy)",
+				"    named = status('success', 'Build', **legacy)",
+				"    print(json.dumps([direct.split('\\n'), generic.split('\\n'), named.split('\\n')]))",
 			],
-			{
-				encoding: "utf8",
-				timeout: pythonSpawnTimeout,
-			},
-		);
-
-		expect(result.status).toBe(0);
-
-		expect(result.stdout.split("\n")).toEqual([
-			"x Error: Unknown command",
-			"No command named build.",
-			"Run project-tool --help.",
-			"x Error: Failed",
-			"x Error: Build failed",
-			"Missing input.",
-			"Check the path.",
-			"",
-			"project-tool",
-			"Manage projects.",
-			"",
-			"Usage",
-			"  % project-tool <command>",
-			"",
-			"Commands",
-			"  list    List projects.",
-			"  create  Create a project.",
-			"          Choose a name. (interactive)",
-			"  運      Show routes.",
-			"  info",
-			"",
-			"Examples",
-			"  % project-tool list",
-			"  % project-tool create",
-			"",
-			"  Run project-tool <command> --help for details.",
-			"  Start with list.",
-			"",
-			"",
-			"",
-			"Usage",
-			"  % project-tool",
-			"",
-			"Examples",
-			"  % project-tool list",
-			"",
-			"",
-			"project-tool",
-			"",
-			"i Hint: Try project-tool --help.",
-			"        See all commands.",
-			"> Hint: Check the path.",
-			"Hint: Check the path.",
-			"運 Hint: Check the path.",
-			"         Try again.",
-			"OK Build passed 184 tests",
-			"x Failed",
-			"> Info",
-			"! Partial",
-			"- Skipped",
-			"OK Success",
-			"- Unchanged",
-			"? Unknown",
-			"! Warning",
-			"? Unknown",
-			"cli-style binary not found: /missing/cli-style",
-			"cli-style binary not found: /missing/cli-style",
-			"",
-		]);
-
-		expect(result.stderr).toBe("");
-	}, 30000);
-
-	test("Python adapter lays out rows, tables, lists and short labels when cli-style is missing", () => {
-		// Force the missing-command path through the public Python functions.
-		const result = spawnSync(
-			"python3",
-			[
-				"-c",
-				[
-					"from adapters.python import cli_style",
-					"options = {'binary': '/missing/cli-style', 'width': 20}",
-					"print(cli_style.row('Python', '3.12', **options))",
-					"print(cli_style.row('Build', 'Ready', result='success', label_width=10, separator=': ', **options))",
-					"print(cli_style.row('Check', 'one\\titem\\nnext', wrap=False, **options))",
-					"print(cli_style.row_group([",
-					"    {'label': '運', 'value': '3.12', 'result': 'success'},",
-					"    {'label': 'JavaScript', 'value': 'Bun', 'separator': ': '},",
-					"], label_width=12, separator=' | ', **options))",
-					"print(cli_style.row_group([{'label': 'Python', 'value': '3.12'}, {'label': 'JavaScript', 'value': 'Bun'}], **options))",
-					"columns = [",
-					"    {'key': 'name', 'label': 'Name'},",
-					"    {'key': 'state', 'label': 'State', 'maxWidth': 6, 'overflow': 'truncate'},",
-					"    {'key': 'owners', 'label': 'Owners'},",
-					"]",
-					"rows = [",
-					"    {'name': '運', 'state': 'awaiting approval', 'owners': ['a', 'b']},",
-					"    {'name': 'worker', 'state': None, 'owners': 'ops\\ndev'},",
-					"    {'name': 'api', 'owners': {'team': 'ops'}},",
-					"]",
-					"print(cli_style.table(columns, rows, **options))",
-					"print(cli_style.compact_data_table(columns[:1], rows[:1], 'One service', **options))",
-					"print(cli_style.bullet_list(['One', {'text': 'Two', 'items': [{'text': 'Nested', 'items': ['Deeper']}]}], **options))",
-					"print(cli_style.panel(['First', 'Second'], title='Notes', **options))",
-					"print(cli_style.quote_block(['Quoted text', 'Next line'], title='Source', **options))",
-					"print(cli_style.labelled_line('Path', '/tmp/x\\n/tmp/y', icon='>', wrap=False, **options))",
-					"print(cli_style.empty_state('No tasks', 'Try later.', **options))",
-					"print(cli_style.confirmation_result('confirmed', 'Delete', 'branch', 'Removed.', **options))",
-					"print(cli_style.chip('New', **options))",
-					"print(cli_style.span('hello', **options))",
-					"print(cli_style.render('divider', {'character': '=', 'dividerWidth': 12, 'label': 'Results'}, **options))",
-					"print(cli_style.step('Install', **options))",
-					"print(cli_style.step('Install', 'current', **options))",
-					"print(cli_style.step('Install', 'complete', **options))",
-					"print(cli_style.step('Install', 'unsupported', **options))",
-				].join("\n"),
-			],
-			{
-				encoding: "utf8",
-				killSignal: "SIGKILL",
-				timeout: pythonSpawnTimeout,
-			},
+			[script],
 		);
 
 		expect(result.error).toBeUndefined();
 		expect(result.status).toBe(0);
 		expect(result.stderr).toBe("");
 
-		expect(result.stdout.split("\n")).toEqual([
-			"Python  3.12",
-			"OK Build  : Ready",
-			"Check  one item",
-			"       next",
-			"OK 運        | 3.12",
-			"JavaScript  : Bun",
-			"Python      3.12",
-			"JavaScript  Bun",
-			"Name    State              Owners",
-			"------  -----------------  --------------",
-			"運      awaiting approval  a,b",
-			"worker                     ops",
-			"                           dev",
-			'api                        {"team":"ops"}',
-			"Data",
-			"One service",
+		// Both legacy calls supply identical fields and flags in the original order.
+		const legacyOutput = [
+			"render",
+			"status",
+			"--profile",
+			"ci",
+			"--width",
+			"80",
+			"--plain",
+			"--no-colour",
+			"--no-unicode",
+			"--profile=human",
+			'{"type": "success", "label": "Build", "detail": ""}',
 			"",
-			"Name",
-			"----",
-			"運",
-			"* One",
-			"* Two",
-			"  * Nested",
-			"    * Deeper",
-			"Notes",
-			"First",
-			"Second",
-			"Source",
-			"| Quoted text",
-			"| Next line",
-			"> Path: /tmp/x",
-			"        /tmp/y",
-			"- No tasks Try later.",
-			"Confirmation result",
-			"",
-			"OK Confirmed Delete - branch",
-			"",
-			"Detail",
-			"Removed.",
-			"[New]",
-			"hello",
-			"Results ====",
-			"- Install",
-			"... Install",
-			"OK Install",
-			"? Install",
-			"",
-		]);
-	}, 30000);
+		];
 
-	test("Python adapter strips terminal codes and aligns plain text when cli-style is missing", () => {
-		// Include styled keys, nested values and both hyperlink terminators.
-		const output = runPythonFallback([
-			"red = '\\x1b[31m'",
-			"reset = '\\x1b[0m'",
-			"state = red + 'state' + reset",
-			"columns = [{'key': 'tool', 'label': 'Tool'}, {'key': state, 'label': 'State'}]",
-			"rows = [{'tool': 'Bun', 'state': red + 'ok' + reset}, {'tool': 'Node', state: red + 'bad' + reset}]",
-			"link = '\\x1b]8;;https://example.com\\x07Guide\\x1b]8;;\\x1b\\\\'",
-			"output = [",
-			"    cli_style.table(columns, rows, **missing),",
-			"    cli_style.row_group([{'label': red + 'Bun' + reset, 'value': 'ok'}, {'label': 'Node', 'value': 'bad'}], **missing),",
-			"    cli_style.quote_block([red + 'Read the ' + reset + link], **missing),",
-			"    cli_style.render('unlisted-renderer', {'details': ([{state: red + 'ok' + reset}],)}, **missing),",
-			"]",
-			"print(json.dumps(output))",
+		expect(JSON.parse(result.stdout)).toEqual([
+			[
+				"render",
+				"future-renderer",
+				"--width",
+				"80",
+				"--profile",
+				"ci",
+				"--future-mode",
+				"with spaces",
+				"--profile=human",
+				"--width",
+				"120",
+				'{"label": "Build"}',
+				"",
+			],
+			legacyOutput,
+			legacyOutput,
+		]);
+	});
+
+	test("Python returns indented JSON and warns once across threads and instances", () => {
+		// Use ordered, nested fields and Unicode so the test checks the returned text exactly.
+		const result = runPython([
+			"import json",
+			"from concurrent.futures import ThreadPoolExecutor",
+			"from adapters.python.cli_style import CliStyle, render",
+			"binary = '/missing/cli-style'",
+			"data = {'zeta': ['Café'], 'alpha': {'ready': True}}",
+			"with ThreadPoolExecutor(max_workers=4) as executor:",
+			"    instances = [CliStyle(binary=binary) for _ in range(8)]",
+			"    results = list(executor.map(lambda ui: ui.render('future-renderer', data), instances))",
+			"print(json.dumps(results + [render('future-renderer', data, binary=binary)]))",
 		]);
 
-		expect(output).toEqual([
-			"Tool  State\n----  -----\nBun   ok\nNode  bad",
-			"Bun   ok\nNode  bad",
-			"| Read the Guide",
-			'details: {"state":"ok"}',
-		]);
-	}, 30000);
+		expect(result.error).toBeUndefined();
+		expect(result.status).toBe(0);
+		expect(result.stderr).toBe(missingCommandWarning);
 
-	test("Python adapter lays out reports, diffs, progress and charts when cli-style is missing", () => {
-		// Include a numbered diff and half increments in both kinds of bar.
-		const output = runPythonFallback([
-			"output = [",
-			"    cli_style.agent_transcript([{'role': 'user', 'name': 'Sam', 'content': 'Run checks'}, {'role': 'tool', 'content': ['Started', 'Finished']}], **missing),",
-			"    cli_style.audit_finding('warning', 'Button label is vague', 'src/App.vue:42', 'Name the action', 'Found Continue', 'WCAG 2.4.6', **missing),",
-			"    cli_style.command_result('success', 'Tests passed', 'bun test', 0, '1.2s', '184 tests', **missing),",
-			"    cli_style.diagnostic_report(checks=[{'name': 'Bun', 'result': 'success', 'detail': 'Found'}], findings=[{'result': 'warning', 'message': 'Check labels'}], skipped_checks=[{'name': 'Browser', 'reason': 'Unavailable'}], next_actions=['Run the checks', 'Review the results'], **missing),",
-			"    cli_style.next_step_block('Run checks', 'The build changed', 'bun test', 'Review logs', **missing),",
-			"    cli_style.task_summary('partial', 'Adopt cli-style', 'Bash wrappers added', 'Updated adapter', 'Update scripts', **missing),",
-			"    cli_style.diff_block([{'type': 'header', 'text': 'Changes'}, {'type': 'context', 'text': 'same', 'oldLineNumber': 9, 'newLineNumber': 9}, {'type': 'removed', 'text': 'old', 'oldLineNumber': 10}, {'type': 'added', 'text': 'new', 'newLineNumber': 10}], 'src/app.js', 'Update', **missing),",
-			"    cli_style.diff_block([{'type': 'removed', 'text': 'old', 'oldLineNumber': 10}, {'type': 'added', 'text': 'new'}], 'src/app.js', **missing),",
-			"    cli_style.progress_bar(8, 1, 4, **missing),",
-			"    cli_style.step_progress(1, ['Read', '', 'Write', 'Review'], **missing),",
-			"    cli_style.bar_chart([{'label': 'Wide', 'value': 8}, {'label': 'N', 'value': -1}, {'label': 'None', 'value': 0}], 4, **missing),",
-			"    cli_style.sparkline([3, 9, 4], label='Builds', width=1, **missing),",
-			"    cli_style.sparkline([1.5, 4.0], **missing),",
-			"    cli_style.sparkline([], **missing),",
-			"    cli_style.sparkline([1, True], **missing),",
-			"]",
-			"print(json.dumps(output))",
-		]);
-
-		expect(output).toEqual([
-			[
-				"Agent transcript",
-				"",
-				"[User: Sam] Run checks",
-				"",
-				"[Tool]",
-				"  Started",
-				"  Finished",
-			].join("\n"),
-			[
-				"Audit finding",
-				"",
-				"! Warning Button label is vague",
-				"",
-				"Location  src/App.vue:42",
-				"",
-				"Evidence",
-				"* Found Continue",
-				"",
-				"Recommendation",
-				"Name the action",
-				"",
-				"References",
-				"* WCAG 2.4.6",
-			].join("\n"),
-			[
-				"Command result",
-				"",
-				"OK Success Tests passed",
-				"",
-				"Command    bun test",
-				"Exit code  0",
-				"Duration   1.2s",
-				"",
-				"Details",
-				"* 184 tests",
-			].join("\n"),
-			[
-				"Diagnostic report",
-				"",
-				"Checks",
-				"OK Success Bun - Found",
-				"",
-				"Findings",
-				"! Warning Check labels",
-				"",
-				"Skipped checks",
-				"- Skipped Browser - Unavailable",
-				"",
-				"Next actions",
-				"1. Run the checks",
-				"2. Review the results",
-			].join("\n"),
-			[
-				"Next step",
-				"",
-				"Next  Run checks",
-				"",
-				"Why",
-				"The build changed",
-				"",
-				"Commands",
-				"$ bun test",
-				"",
-				"Alternatives",
-				"* Review logs",
-			].join("\n"),
-			[
-				"Task summary",
-				"",
-				"! Partial Adopt cli-style - Bash wrappers added",
-				"",
-				"Completed",
-				"* Updated adapter",
-				"",
-				"Remaining",
-				"* Update scripts",
-			].join("\n"),
-			[
-				"Update (+1 -1)",
-				"",
-				"Path: src/app.js",
-				"",
-				"      @@ Changes",
-				" 9      same",
-				"10    - old",
-				"   10 + new",
-			].join("\n"),
-			["Path: src/app.js", "", "- old", "+ new"].join("\n"),
-			"[#---] 13% (1/8)",
-			["1/3 OK Read", "2/3 ... Write", "3/3 - Review"].join("\n"),
-			["Wide  #### 8", "N     #    -1", "None       0"].join("\n"),
-			"Builds: latest=4 min=3 max=9",
-			"latest=4 min=1.5 max=4",
-			"",
-			"",
-		]);
-	}, 30000);
-
-	test("Every exported Python renderer uses a plain layout when cli-style is missing", () => {
-		// Derive the renderer names from the public package so an added export needs a fixture.
-		const output = runPythonFallback([
-			"from adapters.python.cli_style._plain_text import _LAYOUTS",
-			"fixtures = {",
-			"    'agent_transcript': ([{'role': 'user', 'content': 'Run checks'}],),",
-			"    'audit_finding': ('warning', 'Check labels'),",
-			"    'bar_chart': ([{'label': 'Builds', 'value': 4}],),",
-			"    'bullet_list': ([{'text': 'Build'}],),",
-			"    'chip': ('Ready',),",
-			"    'command_result': ('success', 'Tests passed'),",
-			"    'compact_data_table': ([{'key': 'tool', 'label': 'Tool'}], [{'tool': 'Bun'}]),",
-			"    'confirmation_result': ('confirmed', 'Publish release'),",
-			"    'diagnostic_report': (),",
-			"    'diff_block': ([{'type': 'added', 'text': 'new'}],),",
-			"    'divider': (),",
-			"    'empty_state': (),",
-			"    'error_block': ('Failed', ['Check logs']),",
-			"    'help': ('project-tool',),",
-			"    'hint': ('Check logs',),",
-			"    'labelled_line': ('Build', 'Ready'),",
-			"    'next_step_block': ('Run checks',),",
-			"    'panel': (['Ready'],),",
-			"    'progress_bar': (),",
-			"    'quote_block': (['Ready'],),",
-			"    'row': ('Tool', 'Bun'),",
-			"    'row_group': ([{'label': 'Tool', 'value': 'Bun'}],),",
-			"    'sparkline': ([3, 9, 4],),",
-			"    'span': ('Ready',),",
-			"    'status': ('warning',),",
-			"    'step': ('Build',),",
-			"    'step_progress': (0, ['Build']),",
-			"    'table': ([{'key': 'tool', 'label': 'Tool'}], [{'tool': 'Bun'}]),",
-			"    'task_summary': ('partial', 'Run checks'),",
+		// The fallback preserves the input order and returns text without a final newline.
+		const expected = [
+			"{",
+			'  "zeta": [',
+			'    "Café"',
+			"  ],",
+			'  "alpha": {',
+			'    "ready": true',
+			"  }",
 			"}",
-			"excluded = {'CliStyleError', 'CliStyleNotFoundError', 'CliStyleRenderError', 'render', 'resolve_binary'}",
-			"renderers = set(cli_style.__all__) - excluded",
-			"assert renderers == fixtures.keys(), sorted(renderers ^ fixtures.keys())",
-			"output = {}",
-			"for name in sorted(renderers):",
-			"    assert name.replace('_', '-') in _LAYOUTS, name",
-			"    output[name] = getattr(cli_style, name)(*fixtures[name], **missing)",
-			"print(json.dumps(output))",
+		].join("\n");
+
+		expect(JSON.parse(result.stdout)).toEqual(Array(9).fill(expected));
+	});
+
+	test("Python strict calls raise without writing the missing-command warning", () => {
+		// Cover strict handling on the class and through a named function.
+		const result = runPython([
+			"from adapters.python.cli_style import CliStyle, CliStyleNotFoundError, status",
+			"binary = '/missing/cli-style'",
+			"ui = CliStyle(binary=binary, raise_on_missing=True)",
+			"for call in (lambda: ui.render('status', {}), lambda: status('success', binary=binary, raise_on_missing=True)):",
+			"    try:",
+			"        call()",
+			"    except CliStyleNotFoundError as error:",
+			"        print(error)",
+			"    else:",
+			"        raise SystemExit(1)",
 		]);
 
-		// Python repr uses single quotes in these list and dictionary fixtures.
-		const pythonCollection = /\[(?:'|\{)|\{'/u;
+		expect(result.error).toBeUndefined();
+		expect(result.status).toBe(0);
+		expect(result.stdout).toBe("cli-style binary not found: /missing/cli-style\n".repeat(2));
+		expect(result.stderr).toBe("");
+	});
 
-		for (const [renderer, rendered] of Object.entries(output)) {
-			expect(typeof rendered, renderer).toBe("string");
-			expect(rendered.trim(), renderer).not.toBe("");
-			expect(rendered, renderer).not.toMatch(pythonCollection);
-			expect(rendered, renderer).toBe(stripAnsi(rendered));
-		}
-	}, 30000);
-
-	test("Python fallback shares markers, labels and report sections with cli-style --plain", () => {
-		// Supply content for each report section so its heading appears in both outputs.
-		const output = runPythonFallback([
-			"command = {'binary': './bin/cli-style.js', 'plain': True}",
-			"statuses = 'failed info partial skipped success unchanged unknown warning'.split()",
-			"confirmations = 'cancelled confirmed declined failed unknown'.split()",
-			"steps = 'complete current pending'.split()",
-			"cases = [(cli_style.status, (state,)) for state in statuses]",
-			"cases.extend((cli_style.confirmation_result, (state, '')) for state in confirmations)",
-			"cases.extend((cli_style.step, ('Build', state)) for state in steps)",
-			"cases.extend([",
-			"    (cli_style.agent_transcript, ([",
-			"        {'role': role, 'content': 'Run checks'}",
-			"        for role in ('agent', 'system', 'tool', 'user', 'observer')",
-			"    ],)),",
-			"    (cli_style.audit_finding, ('warning', 'Button label is vague', 'src/App.vue:42', 'Name the action', 'Found Continue', 'WCAG 2.4.6')),",
-			"    (cli_style.command_result, ('success', 'Tests passed', 'bun test', 0, '1.2s', '184 tests')),",
-			"    (cli_style.compact_data_table, ([{'key': 'tool', 'label': 'Tool'}], [{'tool': 'Bun'}])),",
-			"    (cli_style.diagnostic_report, (",
-			"        None,",
-			"        [{'name': 'Bun', 'result': 'success', 'detail': 'Found'}],",
-			"        [{'result': 'warning', 'message': 'Check labels'}],",
-			"        [{'name': 'Browser', 'reason': 'Unavailable'}],",
-			"        ['Run the checks'],",
-			"    )),",
-			"    (cli_style.diff_block, ([",
-			"        {'type': 'header', 'text': 'Changes'},",
-			"        {'type': 'context', 'text': 'same'},",
-			"        {'type': 'removed', 'text': 'old'},",
-			"        {'type': 'added', 'text': 'new'},",
-			"    ], 'src/app.js')),",
-			"    (cli_style.empty_state, ()),",
-			"    (cli_style.hint, ('Check logs',)),",
-			"    (cli_style.next_step_block, ('Run checks', 'The build changed', 'bun test', 'Review logs')),",
-			"    (cli_style.task_summary, ('partial', 'Adopt cli-style', 'Bash wrappers added', 'Updated adapter', 'Update scripts')),",
-			"])",
-			"print(json.dumps([[render.__name__, args, render(*args, **missing), render(*args, **command)] for render, args in cases]))",
+	test("Python rejects invalid JSON input whether or not the command exists", () => {
+		const result = runPython([
+			"from adapters.python.cli_style import CliStyle",
+			"for binary in ('./bin/cli-style.js', '/missing/cli-style'):",
+			"    ui = CliStyle(binary=binary, raise_on_missing=True)",
+			"    for value, expected in ((object(), TypeError), (float('nan'), ValueError)):",
+			"        try:",
+			"            ui.render('chip', {'label': value})",
+			"        except expected as error:",
+			"            print(error)",
+			"        else:",
+			"            raise SystemExit(1)",
 		]);
 
-		for (const [renderer, args, fallback, command] of output) {
-			expect(fallback, `${renderer} ${JSON.stringify(args)}`).toBe(command);
-		}
-	}, 30000);
+		expect(result.error).toBeUndefined();
+		expect(result.status).toBe(0);
+		expect(result.stderr).toBe("");
+		// The same encoding errors must reach callers on both paths.
+		const [unsupported, nonFinite, ...missing] = result.stdout.trimEnd().split("\n");
 
-	test("Python render shows sorted readable fields for names without a plain layout", () => {
-		// Use an unsupported renderer with both an array and a record.
-		const output = runPythonFallback([
-			"data = {'zeta': ['Read', 'Write'], 'middle': {'ready': True}, 'alpha': 'Build'}",
-			"print(json.dumps(cli_style.render('unlisted-renderer', data, **missing)))",
-		]);
+		expect(unsupported).toContain("Object of type object is not JSON serializable");
+		expect(nonFinite).toContain("Out of range float values are not JSON compliant");
+		expect(missing).toEqual([unsupported, nonFinite]);
+	});
 
-		expect(output).toBe(["alpha: Build", 'middle: {"ready":true}', "zeta: Read,Write"].join("\n"));
-	}, 30000);
-
-	// An absent interpreter fails through either env or the operating system. A launcher can also exit 126.
+	// A missing interpreter can be reported by the operating system or a launcher.
 	test.each([
 		{
 			failure: "missing interpreter via env",
@@ -1269,47 +901,51 @@ describe("Adapter smoke tests", () => {
 			reason: "Interpreter is not executable.",
 		},
 	])(
-		"Python adapter returns plain text or raises CliStyleNotFoundError ($failure)",
+		"Python returns JSON or raises when cli-style cannot start ($failure)",
 		({ script, reason }) => {
-			// Exercise the public adapter with an executable fixture on an isolated search path.
-			const result = spawnSync(
-				"python3",
+			// Put the executable on an isolated search path to exercise default command lookup.
+			const result = runPython(
 				[
-					"-c",
-					[
-						'"""Check plain text and strict errors for a command that cannot start."""',
-						"import os",
-						"import sys",
-						"from pathlib import Path",
-						"from tempfile import TemporaryDirectory",
-						"from adapters.python.cli_style import CliStyleNotFoundError, row, status",
-						"with TemporaryDirectory() as directory:",
-						"    # Use the default command name so PATH lookup finds the fixture.",
-						"    binary = Path(directory) / 'cli-style'",
-						"    binary.write_text(sys.argv[1], encoding='utf-8')",
-						"    binary.chmod(0o700)",
-						"    os.environ['PATH'] = directory",
-						"    print(status('success', 'Build passed', '184 tests'))",
-						"    print(row('Build', 'Ready'))",
-						"    try:",
-						"        status('success', 'Build passed', '184 tests', raise_on_missing=True)",
-						"    except CliStyleNotFoundError as error:",
-						"        print(error)",
-					].join("\n"),
-					script,
+					"import os",
+					"import sys",
+					"from pathlib import Path",
+					"from tempfile import TemporaryDirectory",
+					"from adapters.python.cli_style import CliStyle, CliStyleNotFoundError, row, status",
+					"with TemporaryDirectory() as directory:",
+					"    binary = Path(directory) / 'cli-style'",
+					"    binary.write_text(sys.argv[1], encoding='utf-8')",
+					"    binary.chmod(0o700)",
+					"    os.environ['PATH'] = directory",
+					"    print(status('success', 'Build passed', '184 tests'))",
+					"    print(row('Build', 'Ready'))",
+					"    try:",
+					"        CliStyle(raise_on_missing=True).render('status', {})",
+					"    except CliStyleNotFoundError as error:",
+					"        print(error)",
+					"    else:",
+					"        raise SystemExit(1)",
 				],
-				{
-					encoding: "utf8",
-					killSignal: "SIGKILL",
-					timeout: pythonSpawnTimeout,
-				},
+				[script],
 			);
 
 			expect(result.error).toBeUndefined();
 			expect(result.status).toBe(0);
-			expect(result.stderr).toBe("");
+			expect(result.stderr).toBe(missingCommandWarning);
 			expect(result.stdout).toStartWith(
-				"OK Build passed 184 tests\nBuild  Ready\ncli-style could not start. ",
+				[
+					"{",
+					'  "type": "success",',
+					'  "label": "Build passed",',
+					'  "detail": "184 tests"',
+					"}",
+					"{",
+					'  "label": "Build",',
+					'  "value": "Ready",',
+					'  "result": "",',
+					'  "wrap": true',
+					"}",
+					"cli-style could not start. ",
+				].join("\n"),
 			);
 			expect(result.stdout).toContain(reason);
 		},
@@ -1404,7 +1040,7 @@ describe("Adapter smoke tests", () => {
 							`Swift ${failure} with ${inputSize} bytes of padding and throwsWhenMissing=${throwsWhenMissing}`,
 						);
 						expect(result.stderr).toBe(
-							isRejected || throwsWhenMissing ? "" : swiftMissingCommandWarning,
+							isRejected || throwsWhenMissing ? "" : missingCommandWarning,
 						);
 
 						if (isRejected) {
@@ -2090,7 +1726,7 @@ describe("Adapter smoke tests", () => {
 			expect(result.stdout).toBe(
 				["{", '  "label" : "Build",', '  "value" : "/path/to/project"', "}", ""].join("\n"),
 			);
-			expect(result.stderr).toBe(swiftMissingCommandWarning);
+			expect(result.stderr).toBe(missingCommandWarning);
 		} finally {
 			rmSync(directory, { force: true, recursive: true });
 		}
