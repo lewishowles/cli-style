@@ -50,7 +50,7 @@ Or install it straight from this repository:
 uv add "lewishowles-cli-style @ git+https://github.com/lewishowles/cli-style.git#subdirectory=adapters/python"
 ```
 
-Swift projects can add `adapters/swift` as a local package dependency and use its `CliStyle` product.
+Swift projects can add `adapters/swift` as a local package dependency, create a `CliStyle` value and call any renderer with its `render()` method.
 
 The Bash, Python, and Swift adapters all call the `cli-style` binary. If your project already uses Node or Bun, add this package as a dev dependency and use its binary. Otherwise, put the standalone binary on `PATH`:
 
@@ -144,7 +144,7 @@ ui.print(
 
 The renderer capitalises section headings, starts every description in a section at the same column, and wraps the tagline, descriptions and hint to the terminal width. When that column would be narrower than 20 characters, each description moves onto its own line under its term. A row can also take an `annotation`, shown dimmed after its description. Usage and example lines start with a `%` prompt, dim their `<value>` and `[optional]` parts, and never wrap, so they can be copied whole. The `json` profile returns the input data unchanged. `cli-style --help` and every command's `--help` use the same layout. Run `cli-style gallery --fixture help --variants` to see it under each gallery variant.
 
-Pass the same content to `cli-style render help` as JSON on stdin, or use `cli_style.help(...)` in Python and `CliStyle.help(...)` in Swift. The `render help` command and both help functions need a `cli-style` command newer than 0.20.0. `ui.text` and the `accent` option are available only in JavaScript.
+Pass the same content to `cli-style render help` as JSON on stdin, use `cli_style.help(...)` in Python, or call `try ui.render("help", data)` on a `CliStyle` value in Swift. Rendering help through the command or an adapter needs `cli-style` 0.21.0 or later. `ui.text` and the `accent` option are available only in JavaScript.
 
 For renderers that accept a `width` field, the width in the JSON payload takes priority. Otherwise, `cli-style render` uses the first available value from `--width`, `stdout.columns`, a positive `COLUMNS`, and the default of `80`, in that order.
 
@@ -280,7 +280,7 @@ print(output)
 
 ### Swift
 
-Add `adapters/swift` as a local Swift package dependency, then add its `CliStyle` product to your target. Use the `CliStyle` enum for convenience functions or the generic `render` method:
+Add `adapters/swift` as a local Swift package dependency, then add its `CliStyle` product to your target.
 
 ```bash
 cli-style adapter-path swift
@@ -289,7 +289,7 @@ cli-style adapter-path swift
 
 ```swift
 dependencies: [
-    .package(path: "../cli-style/adapters/swift"),
+    .package(name: "CliStyle", path: "../cli-style/adapters/swift"),
 ],
 targets: [
     .target(
@@ -299,78 +299,55 @@ targets: [
 ]
 ```
 
-```swift
-let options = CliStyleOptions(binary: "./bin/cli-style.js", isPlain: true)
-
-print(try CliStyle.status(type: "success", label: "Build passed", detail: "184 tests", options: options))
-print(try CliStyle.row(label: "Workspace", value: "/path/to/project", options: options))
-print(try CliStyle.row(label: "Bundle", value: "over budget", result: "failed", options: options))
-let command = try CliStyle.span(value: "npm run docs:readme", tone: "info", options: options)
-print(try CliStyle.hint(message: "Run " + command + " before release", options: options))
-print(try CliStyle.divider(label: "Project setup", options: options))
-
-print(try CliStyle.commandResult(result: "success", summary: "Build passed", command: "bun run test:unit", exitCode: 0, duration: "1.2s", detail: "184 tests", options: options))
-print(try CliStyle.taskSummary(result: "partial", task: "Adopt cli-style", summary: "Wrappers added", completed: "Updated adapter", remaining: "Update scripts", options: options))
-print(try CliStyle.confirmationResult(state: "confirmed", action: "Publish release", item: "v0.6.0", detail: "Tag push starts npm publish", options: options))
-print(try CliStyle.nextStepBlock(nextStep: "Update helpers scripts", reason: "Wrappers are now available", command: "scripts/setup.sh --check", alternative: "", options: options))
-```
-
-Convenience functions build the renderer payload internally, so callers pass plain Swift strings without hand-building JSON.
-
-Pass `binary:` in `CliStyleOptions` to specify the path to the `cli-style` command. If the command is missing or cannot start, you still get readable plain text. Set `throwsWhenMissing: true` to throw `CliStyleError.notFound` instead.
-
-Use `CliStyle.render(_:data:options:)` for aggregate patterns or multi-item fields:
+Create a `CliStyle` value and pass the renderer name and a dictionary of JSON-compatible fields to its `render()` method.
 
 ```swift
-let output = try CliStyle.render(
-    "diagnostic-report",
-    data: [
-        "title": "Release checks",
-        "checks": [["name": "README", "result": "success"]],
-    ],
-    options: CliStyleOptions(profile: "diagnostic")
-)
+import CliStyle
 
+let ui = CliStyle(options: ["--width", "80", "--no-colour"])
+let output = try ui.render("row", ["label": "Build", "value": "Passed"])
 print(output)
 ```
 
+The adapter finds `cli-style` on `PATH` by default. Set `binary:` when creating a `CliStyle` value to use a different command name or path. If the command is missing or cannot start, the adapter returns indented JSON with sorted keys and writes a warning to standard error once per process. Create the value with `throwsWhenMissing: true` to get `CliStyleError.notFound` in that case. Invalid JSON input and renderer failures also throw.
+
 ## Available renderers
 
-Renderer names are stable for `cli-style render`, `cli_style_render`, and Python `render()`. JavaScript uses camel-case function names.
+Use the renderer names below with `cli-style render`, `cli_style_render`, Python `render()` and the `render()` method on a Swift `CliStyle` value. JavaScript uses camel-case function names.
 
-| Renderer              | JavaScript                            | Bash helper                          | Python helper                      | Swift helper                           | Purpose                                                         |
-| --------------------- | ------------------------------------- | ------------------------------------ | ---------------------------------- | -------------------------------------- | --------------------------------------------------------------- |
-| `status`              | `status(resultType, detail, options)` | `cli_style_status type label detail` | `status(type, label, detail)`      | `CliStyle.status(type, label, detail)` | Result line with symbol, label, and detail.                     |
-| `row`                 | `row(label, value, options)`          | `cli_style_row label value [result]` | `row(label, value, result)`        | `CliStyle.row(label, value, result)`   | Aligned label/value row, optionally marked with a result state. |
-| `row-group`           | `rowGroup(options)`                   | Use `cli_style_render`               | `row_group(rows)`                  | Use `CliStyle.render`                  | Auto-aligned group of labelled value rows.                      |
-| `bullet-list`         | `bulletList(items, options)`          | Use `cli_style_render`               | `bullet_list(items)`               | Use `CliStyle.render`                  | Wrapped flat or nested bullet items.                            |
-| `span`                | `span(value, tone, options)`          | `cli_style_span value [tone]`        | `span(value, tone)`                | `CliStyle.span(value, tone)`           | Inline colour or weight for a word, command, file, or value.    |
-| `hint`                | `hint(message, options)`              | `cli_style_hint message`             | `hint(message)`                    | `CliStyle.hint(message)`               | Informational hint line.                                        |
-| `help`                | `help(data, options)`                 | Use `cli_style_render`               | `help(...)`                        | `CliStyle.help(...)`                   | Command help with usage, options and examples.                  |
-| `divider`             | `divider(options)`                    | `cli_style_divider label`            | `divider(label)`                   | `CliStyle.divider(label)`              | Section divider with an optional label.                         |
-| `command-result`      | `commandResult(options)`              | `cli_style_command_result ...`       | `command_result(...)`              | `CliStyle.commandResult(...)`          | Command execution outcome with exit code and duration.          |
-| `audit-finding`       | `auditFinding(options)`               | `cli_style_audit_finding ...`        | `audit_finding(...)`               | `CliStyle.auditFinding(...)`           | Structured audit finding with evidence and recommendation.      |
-| `task-summary`        | `taskSummary(options)`                | `cli_style_task_summary ...`         | `task_summary(...)`                | `CliStyle.taskSummary(...)`            | Task progress with completed and remaining items.               |
-| `confirmation-result` | `confirmationResult(options)`         | `cli_style_confirmation_result ...`  | `confirmation_result(...)`         | `CliStyle.confirmationResult(...)`     | Confirmation outcome with action and item.                      |
-| `next-step-block`     | `nextStepBlock(options)`              | `cli_style_next_step_block ...`      | `next_step_block(...)`             | `CliStyle.nextStepBlock(...)`          | Next-step guidance with command and alternative.                |
-| `chip`                | `chip(label, tone, options)`          | Use `cli_style_render`               | Use `render("chip", ...)`          | Use `CliStyle.render`                  | Compact labelled state.                                         |
-| `panel`               | `panel(options)`                      | Use `cli_style_render`               | Use `render("panel", ...)`         | Use `CliStyle.render`                  | Framed content block for grouped output.                        |
-| `table`               | `table(options)`                      | Use `cli_style_render`               | `table(columns, rows)`             | Use `CliStyle.render`                  | Tabular records with narrow-width fallback.                     |
-| `progress-bar`        | `progressBar(options)`                | Use `cli_style_render`               | Use `render("progress-bar", ...)`  | Use `CliStyle.render`                  | Single progress value with numeric text.                        |
-| `bar-chart`           | `barChart(options)`                   | Use `cli_style_render`               | Use `render("bar-chart", ...)`     | Use `CliStyle.render`                  | Multi-row bar chart.                                            |
-| `sparkline`           | `sparkline(options)`                  | Use `cli_style_render`               | Use `render("sparkline", ...)`     | Use `CliStyle.render`                  | Compact trend with latest, minimum, and maximum values.         |
-| `step`                | `step(label, state, options)`         | Use `cli_style_render`               | Use `render("step", ...)`          | Use `CliStyle.render`                  | One workflow step.                                              |
-| `step-progress`       | `stepProgress(options)`               | Use `cli_style_render`               | Use `render("step-progress", ...)` | Use `CliStyle.render`                  | Numbered workflow steps.                                        |
-| `empty-state`         | `emptyState(title, detail, options)`  | Use `cli_style_render`               | Use `render("empty-state", ...)`   | Use `CliStyle.render`                  | Empty result message.                                           |
-| `error-block`         | `errorBlock(title, lines, options)`   | Use `cli_style_render`               | Use `render("error-block", ...)`   | Use `CliStyle.render`                  | Structured error block.                                         |
-| `diff-block`          | `diffBlock(diff, options)`            | Use `cli_style_render`               | Use `render("diff-block", ...)`    | Use `CliStyle.render`                  | Structured added, removed, context, and header lines.           |
-| `quote-block`         | `quoteBlock(quote, options)`          | Use `cli_style_render`               | `quote_block(lines, title, width)` | `CliStyle.quoteBlock(...)`             | Output lines with a left marker and optional heading.           |
+| Renderer              | JavaScript                            | Bash helper                          | Python helper                      | Purpose                                                         |
+| --------------------- | ------------------------------------- | ------------------------------------ | ---------------------------------- | --------------------------------------------------------------- |
+| `status`              | `status(resultType, detail, options)` | `cli_style_status type label detail` | `status(type, label, detail)`      | Result line with symbol, label, and detail.                     |
+| `row`                 | `row(label, value, options)`          | `cli_style_row label value [result]` | `row(label, value, result)`        | Aligned label/value row, optionally marked with a result state. |
+| `row-group`           | `rowGroup(options)`                   | Use `cli_style_render`               | `row_group(rows)`                  | Auto-aligned group of labelled value rows.                      |
+| `bullet-list`         | `bulletList(items, options)`          | Use `cli_style_render`               | `bullet_list(items)`               | Wrapped flat or nested bullet items.                            |
+| `span`                | `span(value, tone, options)`          | `cli_style_span value [tone]`        | `span(value, tone)`                | Inline colour or weight for a word, command, file, or value.    |
+| `hint`                | `hint(message, options)`              | `cli_style_hint message`             | `hint(message)`                    | Informational hint line.                                        |
+| `help`                | `help(data, options)`                 | Use `cli_style_render`               | `help(...)`                        | Command help with usage, options and examples.                  |
+| `divider`             | `divider(options)`                    | `cli_style_divider label`            | `divider(label)`                   | Section divider with an optional label.                         |
+| `command-result`      | `commandResult(options)`              | `cli_style_command_result ...`       | `command_result(...)`              | Command execution outcome with exit code and duration.          |
+| `audit-finding`       | `auditFinding(options)`               | `cli_style_audit_finding ...`        | `audit_finding(...)`               | Structured audit finding with evidence and recommendation.      |
+| `task-summary`        | `taskSummary(options)`                | `cli_style_task_summary ...`         | `task_summary(...)`                | Task progress with completed and remaining items.               |
+| `confirmation-result` | `confirmationResult(options)`         | `cli_style_confirmation_result ...`  | `confirmation_result(...)`         | Confirmation outcome with action and item.                      |
+| `next-step-block`     | `nextStepBlock(options)`              | `cli_style_next_step_block ...`      | `next_step_block(...)`             | Next-step guidance with command and alternative.                |
+| `chip`                | `chip(label, tone, options)`          | Use `cli_style_render`               | Use `render("chip", ...)`          | Compact labelled state.                                         |
+| `panel`               | `panel(options)`                      | Use `cli_style_render`               | Use `render("panel", ...)`         | Framed content block for grouped output.                        |
+| `table`               | `table(options)`                      | Use `cli_style_render`               | `table(columns, rows)`             | Tabular records with narrow-width fallback.                     |
+| `progress-bar`        | `progressBar(options)`                | Use `cli_style_render`               | Use `render("progress-bar", ...)`  | Single progress value with numeric text.                        |
+| `bar-chart`           | `barChart(options)`                   | Use `cli_style_render`               | Use `render("bar-chart", ...)`     | Multi-row bar chart.                                            |
+| `sparkline`           | `sparkline(options)`                  | Use `cli_style_render`               | Use `render("sparkline", ...)`     | Compact trend with latest, minimum, and maximum values.         |
+| `step`                | `step(label, state, options)`         | Use `cli_style_render`               | Use `render("step", ...)`          | One workflow step.                                              |
+| `step-progress`       | `stepProgress(options)`               | Use `cli_style_render`               | Use `render("step-progress", ...)` | Numbered workflow steps.                                        |
+| `empty-state`         | `emptyState(title, detail, options)`  | Use `cli_style_render`               | Use `render("empty-state", ...)`   | Empty result message.                                           |
+| `error-block`         | `errorBlock(title, lines, options)`   | Use `cli_style_render`               | Use `render("error-block", ...)`   | Structured error block.                                         |
+| `diff-block`          | `diffBlock(diff, options)`            | Use `cli_style_render`               | Use `render("diff-block", ...)`    | Structured added, removed, context, and header lines.           |
+| `quote-block`         | `quoteBlock(quote, options)`          | Use `cli_style_render`               | `quote_block(lines, title, width)` | Output lines with a left marker and optional heading.           |
 
-Use `render("<renderer>", data, ...)` (Python) or `CliStyle.render(_:data:options:)` (Swift) for aggregate patterns (`diagnostic-report`, `agent-transcript`, `compact-data-table`) or any renderer with multi-item fields.
+In Python, use `render("<renderer>", data, ...)` for aggregate patterns (`diagnostic-report`, `agent-transcript`, `compact-data-table`) or any renderer with multi-item fields. In Swift, call `render("<renderer>", data)` on a `CliStyle` value for every renderer.
 
 ## Primitive data shapes
 
-Use these shapes with `cli-style render`, `cli_style_render`, or Python `render()`. JavaScript callers pass the listed function arguments directly.
+Use these shapes with `cli-style render`, `cli_style_render`, Python `render()`, or the `render()` method on a Swift `CliStyle` value. JavaScript callers pass the listed function arguments directly.
 
 ### `status`
 
@@ -591,7 +568,7 @@ The Bash adapter also exposes scalar convenience wrappers for per-script usage:
 
 Pass an empty string for optional positional fields you want to skip. Use `cli_style_render` or `cli_style_render_json` for aggregate reports, tables, transcripts, and multi-item arrays.
 
-Swift equivalents are available as `CliStyle.commandResult(...)`, `CliStyle.auditFinding(...)`, `CliStyle.taskSummary(...)`, `CliStyle.confirmationResult(...)`, and `CliStyle.nextStepBlock(...)`. Use `CliStyle.render` for aggregate reports, tables, transcripts, and multi-item arrays.
+In Swift, call `render()` on a `CliStyle` value with any of these renderer names and the fields it accepts.
 
 ### Pattern example
 
@@ -814,18 +791,9 @@ Run `cli-style render --help` for the options shared by the Bash rendering funct
 
 ### Swift options
 
-Swift options are passed via the `CliStyleOptions` struct:
+Pass flags with their leading dashes and give each argument its own string. The command receives the default options first, followed by the call's options, and validates them.
 
-| Property            | Purpose                                                                   |
-| ------------------- | ------------------------------------------------------------------------- |
-| `binary`            | Path or command name for the `cli-style` binary.                          |
-| `profile`           | Render with a named profile.                                              |
-| `width`             | Override detected output width.                                           |
-| `isPlain`           | Disable colour and Unicode decoration.                                    |
-| `isNoColour`        | Disable ANSI colour.                                                      |
-| `isNoUnicode`       | Use ASCII symbols.                                                        |
-| `extraArgs`         | Extra CLI arguments to pass through.                                      |
-| `throwsWhenMissing` | Throw `CliStyleError.notFound` if the command is missing or cannot start. |
+For the `ui` value above, `try ui.render("table", data, options: ["--width", "120"])` uses a width of 120 columns in place of the default width of 80. To render without a default flag such as `--no-colour`, create a second `CliStyle` value without that flag. A single call cannot switch off a default flag.
 
 ## Profiles
 
@@ -910,7 +878,7 @@ The response structure is stable as the catalogue grows. Scripts should tolerate
 
 ## Generated adapter wrappers
 
-Named wrapper functions in the Python and Swift adapters are generated from `src/catalogue/renderer-catalogue.js` by `bun run generate:adapters`. Do not edit `adapters/python/cli_style/_wrappers.py` or `adapters/swift/Sources/CliStyle/Wrappers.swift` by hand. After changing the catalogue, run:
+Generate the named Python wrappers from `src/catalogue/renderer-catalogue.js`. Do not edit `adapters/python/cli_style/_wrappers.py` by hand. After changing the catalogue, run:
 
 ```bash
 bun run generate:adapters

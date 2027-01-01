@@ -1,137 +1,83 @@
 import Dispatch
 import Foundation
+
 #if canImport(Darwin)
-import Darwin
+	import Darwin
 #elseif canImport(Glibc)
-import Glibc
+	import Glibc
 #endif
 
-/**
- * Errors raised while the cli-style adapter resolves or runs the renderer.
- */
+/// Errors raised while the cli-style adapter resolves or runs the renderer.
 public enum CliStyleError: Error {
 	case notFound(String)
 	case renderFailed(String)
 	case invalidInput(String)
 }
 
-/**
- * Options for controlling cli-style render behaviour.
- */
-public struct CliStyleOptions {
-	// Binary path or command name.
-	public var binary: String = "cli-style"
+/// Render terminal output through cli-style, with JSON when the command is unavailable.
+public struct CliStyle: Sendable {
+	/// The command arguments used for every render.
+	private let defaultOptions: [String]
+	/// The command name or executable path to use for each render.
+	private let binary: String
+	/// Whether an unavailable command should raise an error.
+	private let throwsWhenMissing: Bool
 
-	// Profile name such as human, agent, or json.
-	public var profile: String? = nil
+	/// Warn on standard error the first time a render falls back to JSON.
+	private static let missingCommandWarning: Void = {
+		let message = "Warning: the cli-style command is not available, so this output is unstyled.\n"
+		FileHandle.standardError.write(Data(message.utf8))
+	}()
 
-	// Terminal width in characters.
-	public var width: Int? = nil
-
-	// Force plain text output.
-	public var isPlain: Bool = false
-
-	// Disable colour output.
-	public var isNoColour: Bool = false
-
-	// Disable Unicode symbols.
-	public var isNoUnicode: Bool = false
-
-	// Additional arguments passed through to the binary.
-	public var extraArgs: [String] = []
-
-	/// Throw `CliStyleError.notFound` when the cli-style command is missing or cannot start.
-	public var throwsWhenMissing: Bool = false
-
-	/**
-	 * Create render options. Every argument has a default, so callers only pass what they change.
-	 */
+	/// Set the default arguments and choose how to handle an unavailable command.
+	///
+	/// - Parameter options: The CLI arguments sent before any arguments supplied to `render`.
+	/// - Parameter binary: The command name on PATH or the path to the executable.
+	/// - Parameter throwsWhenMissing: Throw instead of returning JSON when the command is unavailable.
 	public init(
+		options: [String] = [],
 		binary: String = "cli-style",
-		profile: String? = nil,
-		width: Int? = nil,
-		isPlain: Bool = false,
-		isNoColour: Bool = false,
-		isNoUnicode: Bool = false,
-		extraArgs: [String] = [],
 		throwsWhenMissing: Bool = false
 	) {
+		defaultOptions = options
 		self.binary = binary
-		self.profile = profile
-		self.width = width
-		self.isPlain = isPlain
-		self.isNoColour = isNoColour
-		self.isNoUnicode = isNoUnicode
-		self.extraArgs = extraArgs
 		self.throwsWhenMissing = throwsWhenMissing
 	}
-}
 
-/// Render terminal output through cli-style, with plain text when the command is missing or cannot start.
-public enum CliStyle {
-
-	/// Render a dictionary through `cli-style render` or return plain text when the command is unavailable.
+	/// Render a dictionary through `cli-style render`.
 	///
-	/// - Parameter renderer: Stable renderer name accepted by `cli-style render`.
-	/// - Parameter data: JSON-serialisable renderer input.
-	/// - Parameter options: Render options including binary path and output flags.
-	/// - Returns: The rendered text. If the command is missing or cannot start, only renderer names
-	///   without their own plain layout return sorted, indented fields.
-	/// - Throws: `CliStyleError.notFound` if the command is missing or cannot start and
-	///   `options.throwsWhenMissing` is set. Invalid input and other render failures also throw.
-	public static func render(
+	/// - Parameter renderer: The renderer name accepted by `cli-style render`.
+	/// - Parameter data: The JSON-serialisable input for the renderer.
+	/// - Parameter options: CLI arguments sent unchanged after the default arguments.
+	/// - Returns: The rendered text, or indented JSON with sorted keys when the command is unavailable.
+	/// - Throws: `CliStyleError.invalidInput` for unusable input, `CliStyleError.notFound` if requested
+	///   when the command is unavailable, or `CliStyleError.renderFailed` with the command's diagnostic.
+	public func render(
 		_ renderer: String,
-		data: [String: Any],
-		options: CliStyleOptions = .init()
+		_ data: [String: Any],
+		options: [String] = []
 	) throws -> String {
-		if renderer.isEmpty {
+		guard !renderer.isEmpty else {
 			throw CliStyleError.invalidInput("renderer must be a non-empty string")
 		}
 
-		let resolvedBinary: String
-
-		do {
-			resolvedBinary = try resolveBinary(options.binary)
-		} catch CliStyleError.notFound(let message) {
-			return try renderWhenUnavailable(renderer, data: data, options: options, reason: message)
-		}
-
-		let jsonData: Data
-
-		do {
-			jsonData = try JSONSerialization.data(withJSONObject: data)
-		} catch {
+		guard JSONSerialization.isValidJSONObject(data) else {
 			throw CliStyleError.invalidInput("data is not JSON-serialisable")
 		}
 
-		var arguments = ["render", renderer]
+		let jsonData = try Self.serialise(data)
+		let resolvedBinary: String
 
-		if let profile = options.profile {
-			arguments += ["--profile", profile]
+		do {
+			resolvedBinary = try Self.resolveBinary(binary)
+		} catch CliStyleError.notFound(let message) {
+			return try renderWhenUnavailable(data, reason: message)
 		}
-
-		if let width = options.width {
-			arguments += ["--width", String(width)]
-		}
-
-		if options.isPlain {
-			arguments.append("--plain")
-		}
-
-		if options.isNoColour {
-			arguments.append("--no-colour")
-		}
-
-		if options.isNoUnicode {
-			arguments.append("--no-unicode")
-		}
-
-		arguments += options.extraArgs
 
 		let process = Process()
 		process.executableURL = URL(fileURLWithPath: resolvedBinary)
-		process.arguments = arguments
-		process.environment = resolveProcessEnvironment()
+		process.arguments = ["render", renderer] + defaultOptions + options
+		process.environment = Self.resolveProcessEnvironment()
 
 		let stdinPipe = Pipe()
 		let stdoutPipe = Pipe()
@@ -144,14 +90,14 @@ public enum CliStyle {
 			try process.run()
 		} catch {
 			return try renderWhenUnavailable(
-				renderer, data: data, options: options,
+				data,
 				reason: "cli-style could not start. \(error.localizedDescription)"
 			)
 		}
 
 		// The command can fill either output pipe before it reads all of its input.
 		let sendInput = DispatchWorkItem {
-			writeInput(jsonData, to: stdinPipe.fileHandleForWriting.fileDescriptor)
+			Self.writeInput(jsonData, to: stdinPipe.fileHandleForWriting.fileDescriptor)
 			stdinPipe.fileHandleForWriting.closeFile()
 		}
 
@@ -181,7 +127,8 @@ public enum CliStyle {
 			// Shells and launchers use these exit codes when they cannot invoke a command.
 			if process.terminationStatus == 126 || process.terminationStatus == 127 {
 				return try renderWhenUnavailable(
-					renderer, data: data, options: options, reason: "cli-style could not start. \(message)"
+					data,
+					reason: "cli-style could not start. \(message)"
 				)
 			}
 
@@ -193,22 +140,47 @@ public enum CliStyle {
 		return String(data: renderedData, encoding: .utf8) ?? ""
 	}
 
-	/// Render plain text or report why the command is unavailable, according to the caller's options.
+	/// Encode the renderer input in the format needed by the command or the caller.
 	///
-	/// - Parameter renderer: The renderer whose plain text is needed.
-	/// - Parameter data: The original input for the plain-text renderer.
-	/// - Parameter options: The caller's preference for unavailable commands.
-	/// - Parameter reason: The diagnostic to report when `throwsWhenMissing` is set.
-	/// - Returns: The renderer's plain-text output.
-	/// - Throws: `CliStyleError.notFound` with the reason if `options.throwsWhenMissing` is set.
-	private static func renderWhenUnavailable(
-		_ renderer: String, data: [String: Any], options: CliStyleOptions, reason: String
+	/// - Parameter data: The validated JSON object.
+	/// - Parameter options: The formatting to apply when writing JSON.
+	/// - Returns: The UTF-8 JSON data.
+	/// - Throws: `CliStyleError.invalidInput` if the input cannot be encoded.
+	private static func serialise(
+		_ data: [String: Any], options: JSONSerialization.WritingOptions = []
+	) throws -> Data {
+		do {
+			return try JSONSerialization.data(withJSONObject: data, options: options)
+		} catch {
+			throw CliStyleError.invalidInput("data is not JSON-serialisable")
+		}
+	}
+
+	/// Return unstyled JSON or report why the command is unavailable.
+	///
+	/// - Parameter data: The original renderer input.
+	/// - Parameter reason: The diagnostic to include in the error.
+	/// - Returns: Indented JSON with sorted keys. The first fallback also warns on standard error.
+	/// - Throws: `CliStyleError.notFound` with the reason if `throwsWhenMissing` is set, or
+	///   `CliStyleError.invalidInput` if the input cannot be encoded.
+	private func renderWhenUnavailable(
+		_ data: [String: Any], reason: String
 	) throws -> String {
-		if options.throwsWhenMissing {
+		if throwsWhenMissing {
 			throw CliStyleError.notFound(reason)
 		}
 
-		return PlainText.render(renderer, data: data)
+		var format: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys]
+
+		if #available(macOS 10.15, *) {
+			format.insert(.withoutEscapingSlashes)
+		}
+
+		let json = String(decoding: try Self.serialise(data, options: format), as: UTF8.self)
+
+		// Swift initialises static properties once, even when several threads first access them together.
+		_ = Self.missingCommandWarning
+		return json
 	}
 
 	/// Send JSON to the command. If the write fails, the command's exit status decides the result.
@@ -264,14 +236,12 @@ public enum CliStyle {
 		return environment
 	}
 
-	/**
-	 Resolve a command name or executable path for subprocess use.
-
-	 - parameter binary: Binary path or command name.
-	 - returns: Resolved executable path.
-	 - throws: `CliStyleError.notFound` if the binary cannot be found.
-	 */
-	public static func resolveBinary(_ binary: String) throws -> String {
+	/// Find the command that will render the input.
+	///
+	/// - Parameter binary: An executable path or a command name to look up on PATH.
+	/// - Returns: The path to the executable.
+	/// - Throws: `CliStyleError.notFound` if no executable is found.
+	private static func resolveBinary(_ binary: String) throws -> String {
 		if binary.contains("/") {
 			if FileManager.default.isExecutableFile(atPath: binary) {
 				return binary

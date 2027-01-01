@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -22,25 +22,12 @@ const forcedColourEnv = {
 	TERM: "xterm",
 };
 
-// The Swift package's source directory, relative to the repository root.
-const swiftAdapterPath = "adapters/swift/Sources/CliStyle";
+// Compile the same adapter source that Swift users import.
+const swiftAdapterSource = "adapters/swift/Sources/CliStyle/CliStyle.swift";
 
-// The wrapper source also lists the renderers exercised by the fallback test.
-const swiftWrappersPath = join(swiftAdapterPath, "Wrappers.swift");
-
-// Every probe that builds the adapter needs these package sources.
-const swiftAdapterSources = [
-	join(swiftAdapterPath, "CliStyle.swift"),
-	swiftWrappersPath,
-	join(swiftAdapterPath, "PlainText.swift"),
-	join(swiftAdapterPath, "PlainTextCharts.swift"),
-	join(swiftAdapterPath, "PlainTextDiff.swift"),
-	join(swiftAdapterPath, "PlainTextReports.swift"),
-	join(swiftAdapterPath, "PlainTextValues.swift"),
-];
-
-// Shell commands pass the same sources as separate arguments.
-const swiftAdapterShellSources = swiftAdapterSources.join(" ");
+// Compare the whole stderr stream, including the warning's final newline.
+const swiftMissingCommandWarning =
+	"Warning: the cli-style command is not available, so this output is unstyled.\n";
 
 // Both adapters render the same command help, including an option with a default.
 const helpContent = {
@@ -1374,10 +1361,11 @@ describe("Adapter smoke tests", () => {
 					"struct Runner {",
 					"  static func main() throws {",
 					"    let arguments = CommandLine.arguments",
-					'    let options = CliStyleOptions(binary: arguments[1], throwsWhenMissing: arguments[3] == "true")',
+					'    let throwsWhenMissing = arguments[3] == "true"',
+					"    let ui = CliStyle(binary: arguments[1], throwsWhenMissing: throwsWhenMissing)",
 					'    let padding = String(repeating: "x", count: Int(arguments[2]) ?? 0)',
 					"    do {",
-					'      print(try CliStyle.render("status", data: ["type": "success", "label": "Build passed", "padding": padding], options: options))',
+					'      print(try ui.render("status", ["type": "success", "label": "Build passed", "padding": padding]))',
 					"    } catch CliStyleError.notFound(let message) {",
 					'      print("notFound: \\(message)")',
 					"    } catch CliStyleError.renderFailed(let message) {",
@@ -1391,7 +1379,7 @@ describe("Adapter smoke tests", () => {
 			// Compile the same sources that Swift adapter users import.
 			const compilation = spawnSync(
 				"swiftc",
-				["-o", swiftBinaryPath, ...swiftAdapterSources, swiftSourcePath],
+				["-o", swiftBinaryPath, swiftAdapterSource, swiftSourcePath],
 				{ encoding: "utf8", timeout: 60_000 },
 			);
 
@@ -1415,7 +1403,9 @@ describe("Adapter smoke tests", () => {
 							result,
 							`Swift ${failure} with ${inputSize} bytes of padding and throwsWhenMissing=${throwsWhenMissing}`,
 						);
-						expect(result.stderr).toBe("");
+						expect(result.stderr).toBe(
+							isRejected || throwsWhenMissing ? "" : swiftMissingCommandWarning,
+						);
 
 						if (isRejected) {
 							expect(result.stdout).toBe(`renderFailed: ${reason}\n`);
@@ -1427,7 +1417,11 @@ describe("Adapter smoke tests", () => {
 								expect(result.stdout).toContain(reason);
 							}
 						} else {
-							expect(result.stdout).toBe("OK Build passed\n");
+							expect(JSON.parse(result.stdout)).toEqual({
+								label: "Build passed",
+								padding: "x".repeat(inputSize),
+								type: "success",
+							});
 						}
 					}
 				}
@@ -1484,12 +1478,11 @@ describe("Adapter smoke tests", () => {
 						"struct Runner {",
 						"  /// Runs the executable fixture through the public adapter.",
 						"  static func main() throws {",
-						"    // Point the adapter at the command for this case.",
-						"    let options = CliStyleOptions(binary: CommandLine.arguments[1])",
 						"    // The stdout fixture reads this payload only after it writes its output.",
 						'    let padding = String(repeating: "x", count: Int(CommandLine.arguments[2]) ?? 0)',
+						"    let ui = CliStyle(binary: CommandLine.arguments[1])",
 						"    do {",
-						'      print(try CliStyle.render("status", data: ["padding": padding], options: options))',
+						'      print(try ui.render("status", ["padding": padding]))',
 						"    } catch CliStyleError.renderFailed(let message) {",
 						'      print("renderFailed: \\(message)")',
 						"    }",
@@ -1501,7 +1494,7 @@ describe("Adapter smoke tests", () => {
 				// Build the probe separately so build errors fail before the pipe test starts.
 				const compilation = spawnSync(
 					"swiftc",
-					["-o", swiftBinaryPath, ...swiftAdapterSources, swiftSourcePath],
+					["-o", swiftBinaryPath, swiftAdapterSource, swiftSourcePath],
 					{ encoding: "utf8", killSignal: "SIGKILL", timeout: 60_000 },
 				);
 
@@ -1542,12 +1535,13 @@ describe("Adapter smoke tests", () => {
 						"@main",
 						"struct Runner {",
 						"  static func main() throws {",
-						'    let output = try CliStyle.render("status", data: ["type": "success", "label": "Build passed", "detail": "184 tests"], options: CliStyleOptions(binary: "./bin/cli-style.js", isPlain: true))',
+						'    let ui = CliStyle(options: ["--plain"], binary: "./bin/cli-style.js")',
+						'    let output = try ui.render("status", ["type": "success", "label": "Build passed", "detail": "184 tests"])',
 						"    print(output)",
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}" && "${swiftBinaryPath}"`,
+						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterSource} "${swiftSourcePath}" && "${swiftBinaryPath}"`,
 					].join("\n"),
 				],
 				{
@@ -1564,7 +1558,6 @@ describe("Adapter smoke tests", () => {
 	}, 90000);
 
 	test("Swift adapter reports plain diagnostics for a rejected option and a throwing renderer", () => {
-		// Swift can encode a JSON object only, but the public width option can still be rejected.
 		const directory = mkdtempSync(join(tmpdir(), "cli-style-swift-errors-"));
 		const sourcePath = join(directory, "runner.swift");
 		const binaryPath = join(directory, "runner");
@@ -1589,17 +1582,18 @@ describe("Adapter smoke tests", () => {
 						"",
 						"  /// Write the failure message the adapter supplies to its caller.",
 						"  static func reportFailure(label: Any, width: Int? = nil) throws {",
-						'    let options = CliStyleOptions(binary: "./bin/cli-style.js", width: width)',
+						'    let options = width.map { ["--width", String($0)] } ?? []',
+						'    let ui = CliStyle(binary: "./bin/cli-style.js")',
 						"",
 						"    do {",
-						'      _ = try CliStyle.render("chip", data: ["label": label], options: options)',
+						'      _ = try ui.render("chip", ["label": label], options: options)',
 						"    } catch CliStyleError.renderFailed(let message) {",
 						'      FileHandle.standardError.write(Data((message + "\\n").utf8))',
 						"    }",
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${binaryPath}" ${swiftAdapterShellSources} "${sourcePath}" && exec "${binaryPath}"`,
+						`swiftc -o "${binaryPath}" ${swiftAdapterSource} "${sourcePath}" && exec "${binaryPath}"`,
 					].join("\n"),
 				],
 				{
@@ -1620,7 +1614,7 @@ describe("Adapter smoke tests", () => {
 		}
 	}, 90_000);
 
-	test("Swift help matches JavaScript help including both blank lines", () => {
+	test("Swift help uses the width from the call and preserves both blank lines", () => {
 		// The temporary folder holds the Swift runner's source and compiled executable.
 		const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));
 		// The test executable reads help content from stdin.
@@ -1629,9 +1623,11 @@ describe("Adapter smoke tests", () => {
 		const swiftSourcePath = join(temporaryDirectory, "help-runner.swift");
 		// A narrow width exercises the stacked option layout.
 		const width = 32;
+		// The default width leaves enough room to show options side by side.
+		const defaultWidth = 120;
 
 		try {
-			// Print exactly what the wrapper returns, including its surrounding blank lines.
+			// Print exactly what the adapter returns, including its surrounding blank lines.
 			const result = spawnSync(
 				"bash",
 				[
@@ -1643,22 +1639,14 @@ describe("Adapter smoke tests", () => {
 						"struct Runner {",
 						"  static func main() throws {",
 						"    let input = FileHandle.standardInput.readDataToEndOfFile()",
-						"    let content = try JSONSerialization.jsonObject(with: input) as? [String: Any]",
-						`    let options = CliStyleOptions(binary: "./bin/cli-style.js", profile: "plain", width: ${width})`,
-						"    let output = try CliStyle.help(",
-						'      title: content?["title"] as? String,',
-						'      tagline: content?["tagline"] as? String,',
-						'      usage: content?["usage"] as? [String],',
-						'      sections: content?["sections"] as? [[String: Any]],',
-						'      examples: content?["examples"] as? [String],',
-						'      hint: content?["hint"] as? String,',
-						"      options: options",
-						"    )",
+						"    let content = try JSONSerialization.jsonObject(with: input) as? [String: Any] ?? [:]",
+						`    let ui = CliStyle(options: ["--profile", "plain", "--width", "${defaultWidth}"], binary: "./bin/cli-style.js")`,
+						`    let output = try ui.render("help", content, options: ["--width", "${width}"])`,
 						'    print(output, terminator: "")',
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}" && exec "${swiftBinaryPath}"`,
+						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterSource} "${swiftSourcePath}" && exec "${swiftBinaryPath}"`,
 					].join("\n"),
 				],
 				{ encoding: "utf8", input: JSON.stringify(helpContent), timeout: 30000 },
@@ -1666,9 +1654,12 @@ describe("Adapter smoke tests", () => {
 
 			// Compare against the same fixture rendered directly by JavaScript.
 			const ui = createCliStyle({ profile: "plain", width });
+			// A wider layout makes this comparison sensitive to which width wins.
+			const defaultUi = createCliStyle({ profile: "plain", width: defaultWidth });
 
 			expectSwiftCommandSuccess(result, "Swift help command");
 			expect(result.stderr).toBe("");
+			expect(result.stdout).not.toBe(defaultUi.help(helpContent));
 			expect(result.stdout).toBe(ui.help(helpContent));
 		} finally {
 			rmSync(temporaryDirectory, { force: true, recursive: true });
@@ -1689,13 +1680,15 @@ describe("Adapter smoke tests", () => {
 				[
 					"-c",
 					[
-						`swiftc -emit-library -emit-module -module-name CliStyle -emit-module-path "${modulePath}" -o "${libraryPath}" ${swiftAdapterShellSources}`,
+						`swiftc -emit-library -emit-module -module-name CliStyle -emit-module-path "${modulePath}" -o "${libraryPath}" ${swiftAdapterSource}`,
 						`cat > "${swiftSourcePath}" <<'SWIFT'`,
 						"import CliStyle",
 						"@main",
 						"struct Runner {",
+						"  /// Reuse the adapter from a static constant in a separate module.",
+						'  static let ui = CliStyle(options: ["--plain"], binary: "./bin/cli-style.js")',
 						"  static func main() throws {",
-						'    let output = try CliStyle.status(type: "success", label: "Build passed", options: CliStyleOptions(binary: "./bin/cli-style.js", isPlain: true))',
+						'    let output = try ui.render("status", ["type": "success", "label": "Build passed"])',
 						"    print(output)",
 						"  }",
 						"}",
@@ -1733,23 +1726,24 @@ describe("Adapter smoke tests", () => {
 						"@main",
 						"struct Runner {",
 						"  static func main() throws {",
-						'    var options = CliStyleOptions(binary: "./bin/cli-style.js")',
+						"    var options: [String] = []",
 						'    switch ProcessInfo.processInfo.environment["CLI_STYLE_TEST_MODE"] {',
 						'    case "plain":',
-						"      options.isPlain = true",
+						'      options = ["--plain"]',
 						'    case "no-colour":',
-						"      options.isNoColour = true",
+						'      options = ["--no-colour"]',
 						'    case "no-color":',
-						'      options.extraArgs = ["--no-color"]',
+						'      options = ["--no-color"]',
 						"    default:",
 						"      break",
 						"    }",
-						'    let output = try CliStyle.render("status", data: ["type": "success", "label": "Build passed", "detail": "184 tests"], options: options)',
+						'    let ui = CliStyle(options: options, binary: "./bin/cli-style.js")',
+						'    let output = try ui.render("status", ["type": "success", "label": "Build passed", "detail": "184 tests"])',
 						"    print(output)",
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}"`,
+						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterSource} "${swiftSourcePath}"`,
 					].join("\n"),
 				],
 				{
@@ -1865,12 +1859,13 @@ describe("Adapter smoke tests", () => {
 						"@main",
 						"struct Runner {",
 						"  static func main() throws {",
-						'    let output = try CliStyle.render("status", data: ["type": "success", "label": "Build passed", "detail": "184 tests"], options: CliStyleOptions(binary: "./bin/cli-style.js"))',
+						'    let ui = CliStyle(binary: "./bin/cli-style.js")',
+						'    let output = try ui.render("status", ["type": "success", "label": "Build passed", "detail": "184 tests"])',
 						"    print(output)",
 						"  }",
 						"}",
 						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}"`,
+						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterSource} "${swiftSourcePath}"`,
 					].join("\n"),
 				],
 				{
@@ -1916,694 +1911,188 @@ describe("Adapter smoke tests", () => {
 		expect(result.stderr).toBe("");
 	});
 
-	test("Swift adapter convenience functions handle dynamic strings", () => {
-		const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));
-		const swiftSourcePath = join(temporaryDirectory, "convenience-runner.swift");
-		const swiftBinaryPath = join(temporaryDirectory, "convenience-bin");
-
-		try {
-			const result = spawnSync(
-				"bash",
-				[
-					"-c",
-					[
-						`cat > "${swiftSourcePath}" <<'SWIFT'`,
-						"@main",
-						"struct Runner {",
-						"  static func main() throws {",
-						'    let options = CliStyleOptions(binary: "./bin/cli-style.js", isPlain: true)',
-						'    let colourOptions = CliStyleOptions(binary: "./bin/cli-style.js")',
-						'    print(try CliStyle.status(type: "success", label: #"Saved "config""#, detail: #"C:\\repo\\setup.json"#, options: options))',
-						'    print(try CliStyle.row(label: "Config", value: #"C:\\repo\\setup.json"#, options: options))',
-						'    print(try CliStyle.row(label: "Bundle", value: "over budget", result: "failed", options: options))',
-						'    let command = try CliStyle.span(value: "npm run docs:readme", tone: "info", options: options)',
-						'    print(try CliStyle.hint(message: "Run " + command + " before release", options: options))',
-						'    print(try CliStyle.divider(label: #"Saved "config""#, options: options))',
-						'    print(try CliStyle.row(label: "Config", value: #"C:\\repo\\setup.json"#, labelWidth: 10, separator: " => ", options: options))',
-						'    print(try CliStyle.span(value: "Weighted", tone: "info", weight: "dim", options: colourOptions))',
-						'    print(try CliStyle.divider(label: "Saved", dividerWidth: 8, options: options))',
-						"  }",
-						"}",
-						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}" && env -u NO_COLOR TERM=xterm-256color FORCE_COLOR=1 "${swiftBinaryPath}"`,
-					].join("\n"),
-				],
-				{
-					encoding: "utf8",
-				},
-			);
-
-			const lines = result.stdout.trim().split("\n");
-
-			expectSwiftCommandSuccess(result, "Swift convenience command");
-			expect(lines[0]).toBe('OK Saved "config" C:\\repo\\setup.json');
-			expect(lines[1]).toBe("Config  C:\\repo\\setup.json");
-			expect(lines[2]).toBe("x Bundle  over budget");
-			expect(lines[3]).toBe("i Hint: Run npm run docs:readme before release");
-			expect(lines[4].startsWith('Saved "config" ')).toBe(true);
-			expect(lines[5]).toBe("Config     => C:\\repo\\setup.json");
-			expect(lines[6]).toContain("\u001b[2m");
-			expect(stripAnsi(lines[6])).toBe("Weighted");
-			expect(lines[7]).toBe("Saved --");
-			expect(result.stderr).toBe("");
-		} finally {
-			rmSync(temporaryDirectory, { force: true, recursive: true });
-		}
-	}, 30000);
-
-	test("Swift adapter pattern convenience functions handle dynamic strings", () => {
-		const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));
-		const swiftSourcePath = join(temporaryDirectory, "pattern-runner.swift");
-		const swiftBinaryPath = join(temporaryDirectory, "pattern-bin");
-
-		try {
-			const result = spawnSync(
-				"bash",
-				[
-					"-c",
-					[
-						`cat > "${swiftSourcePath}" <<'SWIFT'`,
-						"@main",
-						"struct Runner {",
-						"  static func main() throws {",
-						'    let options = CliStyleOptions(binary: "./bin/cli-style.js", isPlain: true)',
-						'    print(try CliStyle.commandResult(result: "success", summary: "Unit tests passed", command: #"bun run "test:unit""#, exitCode: 0, duration: "1.2s", detail: #"See C:\\repo\\logs\\unit.txt"#, options: options))',
-						'    print(try CliStyle.auditFinding(result: "warning", finding: "Button label is vague", location: "src/App.vue:42", recommendation: "Use a specific action label", evidence: #"Found "Continue""#, reference: "WCAG 2.4.6", options: options))',
-						'    print(try CliStyle.taskSummary(result: "partial", task: "Adopt cli-style", summary: "Bash wrappers added", completed: "Updated adapter", remaining: "Update downstream scripts", options: options))',
-						'    print(try CliStyle.confirmationResult(state: "confirmed", action: "Publish release", item: "v0.6.0", detail: "Tag push starts npm publish", options: options))',
-						'    print(try CliStyle.nextStepBlock(nextStep: "Update helpers scripts", reason: "Wrappers are now available", command: "scripts/setup.sh --check", alternative: "Keep literal JSON for aggregate reports", options: options))',
-						"  }",
-						"}",
-						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}" && "${swiftBinaryPath}"`,
-					].join("\n"),
-				],
-				{
-					encoding: "utf8",
-				},
-			);
-
-			const output = result.stdout;
-
-			expectSwiftCommandSuccess(result, "Swift pattern convenience command");
-			expect(output).toContain("Command result");
-			expect(output).toContain('Command    bun run "test:unit"');
-			expect(output).toContain("See C:\\repo\\logs\\unit.txt");
-			expect(output).toContain("Audit finding");
-			expect(output).toContain('Found "Continue"');
-			expect(output).toContain("Task summary");
-			expect(output).toContain("* Updated adapter");
-			expect(output).toContain("Confirmation result");
-			expect(output).toContain("Tag push starts npm publish");
-			expect(output).toContain("Next step");
-			expect(output).toContain("$ scripts/setup.sh --check");
-			expect(result.stderr).toBe("");
-		} finally {
-			rmSync(temporaryDirectory, { force: true, recursive: true });
-		}
-	}, 30000);
-
-	test("Swift adapter returns readable plain text when cli-style is missing", () => {
-		const temporaryDirectory = mkdtempSync(join(tmpdir(), "cli-style-swift-"));
-		const swiftSourcePath = join(temporaryDirectory, "unavailable-runner.swift");
-		const swiftBinaryPath = join(temporaryDirectory, "unavailable-bin");
-
-		try {
-			const result = spawnSync(
-				"bash",
-				[
-					"-c",
-					[
-						`cat > "${swiftSourcePath}" <<'SWIFT'`,
-						"import Foundation",
-						"",
-						"@main",
-						"struct Runner {",
-						"  static func main() throws {",
-						'    let options = CliStyleOptions(binary: "/missing/cli-style")',
-						'    print(try CliStyle.errorBlock(lines: ["Run --help", "Check the input"], options: options))',
-						'    print(try CliStyle.render("error-block", data: ["title": 404, "lines": ["Missing book", 17] as [Any]], options: options))',
-						'    print(try CliStyle.render("error-block", data: ["title": NSNull()], options: options))',
-						"    print(try CliStyle.help(",
-						'      title: "Shelf", tagline: "Manage books", usage: ["shelf [command]"],',
-						'      sections: [["heading": "commands", "rows": [',
-						'        ["term": "表", "description": "Show books\\nOne per line", "annotation": "[default]"],',
-						'        ["term": "add", "description": "Save a book"],',
-						'        ["term": "find"]',
-						"      ]]],",
-						'      examples: ["shelf add"], hint: "Try add\\nSee help", options: options',
-						"    ))",
-						'    let command = try CliStyle.span(value: "shelf add", tone: "info", options: options)',
-						"    print(command)",
-						'    print(try CliStyle.hint(message: "Run \\(command) first\\nThen check the list", options: options))',
-						'    print(try CliStyle.status(type: "success", detail: "1 book saved", options: options))',
-						'    print(try CliStyle.status(type: "custom", label: "Waiting", options: options))',
-						'    print(try CliStyle.render("status", data: ["type": "success", "detail": 184], options: options))',
-						'    let invalidSpan = try CliStyle.render("span", data: ["value": ["number": Double.nan]], options: options)',
-						'    print("[\\(invalidSpan)]")',
-						"    let row: [String: Any] = [",
-						'      "name": "README", "count": NSNumber(value: 1), "visible": NSNumber(value: true),',
-						'      "note": "First line\\nSecond line", "alias": Optional<String>.none as Any,',
-						'      "metadata": NSNull(), "tags": [String](), "options": [String: String](),',
-						'      "title": "", "nativeCount": 1, "nativeVisible": false, "groups": [[2, 3]], "remarks": [""]',
-						"    ]",
-						"    let table: [String: Any] = [",
-						'      "rows": [row],',
-						'      "columns": [["label": "Name", "key": "name"]],',
-						'      "empty": [String: Any](), "missing": NSNull()',
-						"    ]",
-						'    print(try CliStyle.render("unlisted-renderer", data: table, options: options))',
-						'    print(try CliStyle.commandResult(result: "success", summary: "Book saved", options: options))',
-						"    do {",
-						'      _ = try CliStyle.status(type: "success", options: CliStyleOptions(binary: "/missing/cli-style", throwsWhenMissing: true))',
-						'      throw CliStyleError.invalidInput("expected notFound but render succeeded")',
-						"    } catch CliStyleError.notFound(let message) {",
-						"      print(message)",
-						"    }",
-						"  }",
-						"}",
-						"SWIFT",
-						`swiftc -o "${swiftBinaryPath}" ${swiftAdapterShellSources} "${swiftSourcePath}" && "${swiftBinaryPath}"`,
-					].join("\n"),
-				],
-				{
-					encoding: "utf8",
-				},
-			);
-
-			expectSwiftCommandSuccess(result, "Swift unavailable-binary command");
-
-			expect(result.stdout.split("\n")).toEqual([
-				"x Error: Failed",
-				"Run --help",
-				"Check the input",
-				"x Error: 404",
-				"Missing book",
-				"17",
-				"x Error: Failed",
-				"",
-				"Shelf",
-				"Manage books",
-				"",
-				"Usage",
-				"  % shelf [command]",
-				"",
-				"Commands",
-				"  表    Show books",
-				"        One per line [default]",
-				"  add   Save a book",
-				"  find",
-				"",
-				"Examples",
-				"  % shelf add",
-				"",
-				"  Try add",
-				"  See help",
-				"",
-				"shelf add",
-				"i Hint: Run shelf add first",
-				"        Then check the list",
-				"OK Success 1 book saved",
-				"? Waiting",
-				"OK Success 184",
-				"[]",
-				"columns:",
-				"  - key: name",
-				"    label: Name",
-				"rows:",
-				"  - alias: null",
-				"    count: 1",
-				"    groups:",
-				"      - - 2",
-				"        - 3",
-				"    metadata: null",
-				"    name: README",
-				"    nativeCount: 1",
-				"    nativeVisible: false",
-				"    note: First line",
-				"      Second line",
-				"    options: {}",
-				"    remarks:",
-				"      -",
-				"    tags: []",
-				"    title:",
-				"    visible: true",
-				"Command result",
-				"",
-				"OK Success Book saved",
-				"cli-style binary not found: /missing/cli-style",
-				"",
-			]);
-
-			expect(result.stderr).toBe("");
-		} finally {
-			rmSync(temporaryDirectory, { force: true, recursive: true });
-		}
-	}, 30000);
-
-	test("Every exported Swift renderer returns readable text when cli-style is missing", () => {
-		// Compile one runner for wrapper coverage, exact text and Python parity.
-		const directory = mkdtempSync(join(tmpdir(), "cli-style-swift-layouts-"));
+	test("Swift adapter forwards default arguments before call arguments unchanged", () => {
+		// The fake executable reports each argument so the test can see its order and boundaries.
+		const directory = mkdtempSync(join(tmpdir(), "cli-style-swift-arguments-"));
 		const sourcePath = join(directory, "runner.swift");
 		const binaryPath = join(directory, "runner");
-		// Both adapters read these same payloads.
-		const casesPath = join(directory, "cases.json");
-
-		// Keep a group per renderer so individual cases can be compared by index.
-		const plainLayoutCases = {
-			"progress-bar": [
-				{ value: 25, max: 100, barWidth: 8 },
-				{ value: 8, max: 1, barWidth: 4 },
-				{ value: -1.5, max: 2.5, barWidth: -2 },
-				{ value: 0.5, max: 2, barWidth: 2.75 },
-				{ value: 0.49999999999999994, max: 1, barWidth: 1 },
-				{ value: 0.5, max: 100, barWidth: 3 },
-				{ value: 5, max: 0 },
-				{ value: 2, max: -10 },
-				{ value: true, max: false, barWidth: true },
-				{ value: "25", max: "100", barWidth: "8" },
-				{},
-			],
-			"step-progress": [
-				{ steps: ["Read", "", true, "Write", "Review"], current: 1.75 },
-				{ steps: ["Read", "Write"], current: -8 },
-				{ steps: ["Read", "Write"], current: 1e30 },
-				{ steps: ["Read", "Write"], current: true },
-				{ steps: ["Read", "Write"], current: "1" },
-				{ steps: ["", null, 3], current: 2 },
-				{},
-			],
-			"bar-chart": [
-				{
-					barWidth: 4.75,
-					rows: [
-						{ label: "運\tA", value: -4 },
-						{ label: "B", value: 1.5 },
-						{ label: "Zero", value: 0 },
-						{ label: "Skip boolean", value: true },
-						{ label: "Skip text", value: "4" },
-						{ label: true, value: 1 },
-						{ label: "", value: 1 },
-						null,
-					],
-				},
-				{ rows: [{ label: "Half", value: 0.5 }], barWidth: 1 },
-				{ rows: [{ label: "Default width", value: -3 }], barWidth: false },
-				{ rows: [{ label: "Missing value" }] },
-				{},
-			],
-			sparkline: [
-				{ values: [3, -9.5, 4.25], label: "Builds" },
-				{ values: [2, 1], label: true },
-				{ values: [1, true, 2] },
-				{ values: [1, null, 2] },
-				{ values: [] },
-				{ values: "1,2" },
-			],
-			"diff-block": [
-				{
-					title: "Update catalogue",
-					path: "src/catalogue.js",
-					lines: [
-						{ type: "header", text: "Changes", oldLineNumber: 1234, newLineNumber: 5678 },
-						{ type: "context", text: "  open()", oldLineNumber: 9, newLineNumber: 9 },
-						{ type: "removed", text: "  close()", oldLineNumber: 10, newLineNumber: 12345 },
-						{ type: "added", text: "  save()", oldLineNumber: 67890, newLineNumber: 10 },
-						{ type: "added", text: "", newLineNumber: 11 },
-						{ type: "context", text: "  finish()", oldLineNumber: 11, newLineNumber: 12 },
-					],
-				},
-				{
-					title: "Partial diff",
-					lines: [
-						{ type: "removed", text: "old", oldLineNumber: 10 },
-						{ type: "added", text: "new" },
-					],
-				},
-				{ title: "Add entry", lines: [{ type: "added", text: "new", newLineNumber: 1 }] },
-				{ path: "src/catalogue.js", lines: [{ type: "removed", text: "old", oldLineNumber: 1 }] },
-				{ lines: [{ type: "added", text: "new", newLineNumber: 1 }] },
-				{ title: "Empty", path: "src/catalogue.js", lines: [] },
-				{ title: "Missing", path: "src/catalogue.js" },
-				{
-					lines: [
-						null,
-						"not a record",
-						{ type: "unknown", text: "skip" },
-						{ type: "removed", text: 5 },
-						{ type: "added", text: "keep", newLineNumber: 1 },
-					],
-				},
-				{ title: "Invalid entries", lines: [false, { type: "context", text: null }] },
-				...[0, -1, 1.5, true, "1"].map((newLineNumber) => ({
-					lines: [
-						{ type: "removed", text: "old", oldLineNumber: 1 },
-						{ type: "added", text: "new", newLineNumber },
-					],
-				})),
-				{ lines: [{ type: "context", text: "", oldLineNumber: 2, newLineNumber: 2 }] },
-				{ lines: [{ type: "header", text: "", oldLineNumber: 20, newLineNumber: 30 }] },
-			],
-			"command-result": [
-				{
-					title: "Save a book",
-					result: "success",
-					summary: "Book saved",
-					command: "shelf add",
-					exitCode: 0,
-					duration: "12 ms",
-					details: ["Catalogue updated\nLocal copy saved", "", 12, { text: "Ignored" }],
-				},
-				{},
-				{ title: "", summary: "", details: [], command: "", duration: "" },
-				{ title: true, result: [], summary: 1, command: {}, duration: false, details: "text" },
-				{ exitCode: 1e30 },
-				{ exitCode: false },
-				{ exitCode: true },
-				{ exitCode: 1.5 },
-				{ exitCode: "0" },
-			],
-			"task-summary": [
-				{
-					title: "Release",
-					result: "partial",
-					task: "Run checks",
-					summary: "One remaining",
-					completed: ["Build", false, ""],
-					remaining: ["Publish", { text: "Ignored" }],
-				},
-				{},
-				{ title: "", task: "", summary: "", completed: [], remaining: [] },
-				{ title: 3, result: true, task: ["Ignored"], summary: "Still waiting", completed: {} },
-			],
-			"audit-finding": [
-				{
-					title: "Labels audit",
-					result: "warning",
-					finding: "Check labels",
-					location: "books.js:3\nbooks.js:4",
-					evidence: ["Missing name", 1],
-					recommendation: "Add a name",
-					references: ["Labelling guide", ""],
-				},
-				{},
-				{ title: "", finding: "", location: "", evidence: [], recommendation: "", references: [] },
-				{ title: {}, result: 2, finding: true, location: [], recommendation: 3, references: false },
-			],
-			"diagnostic-report": [
-				{
-					title: "Tool checks",
-					checks: [
-						{ name: "Bun", result: "success", detail: "Found" },
-						{ name: "Node", result: {}, detail: false },
-						{ name: "" },
-						2,
-					],
-					findings: [{ message: "Check dependencies", result: "warning" }, { message: 3 }, null],
-					skippedChecks: [{ name: "Release", reason: "No tag" }, { name: false }],
-					nextActions: ["", "Check logs", false, "Run again"],
-				},
-				{},
-				{ title: "", checks: [], findings: [], skippedChecks: [], nextActions: [] },
-				{ title: false, checks: {}, findings: 1, skippedChecks: "Release", nextActions: true },
-			],
-			"next-step-block": [
-				{
-					title: "Continue",
-					next: "Run checks\nReview results",
-					reason: "The release is ready",
-					commands: ["bun test", "", 8, "git status"],
-					alternatives: ["Check locally", {}, ""],
-				},
-				{},
-				{ title: "", next: "", reason: "", commands: [], alternatives: [] },
-				{ title: 3, next: true, reason: {}, commands: "bun test", alternatives: 1 },
-			],
-			"agent-transcript": [
-				{
-					title: "Release transcript",
-					entries: [
-						{ role: "user", name: "Lewis", content: "\nRun the checks\n" },
-						{ role: "tool", content: "Build\n\nTests" },
-						{ role: "agent", content: ["Done", "", "Ready", 2] },
-						{ role: "system", content: "Finished" },
-						{ role: "observer", name: false, content: "Ready" },
-						{ role: "agent", content: ["", null, 9] },
-						{ role: "tool", content: false },
-						"Skip this entry",
-					],
-				},
-				{},
-				{ title: "", entries: [] },
-				{ title: true, entries: { role: "agent", content: "Ignored" } },
-			],
-		};
+		const commandPath = join(directory, "cli-style");
 
 		try {
-			writeFileSync(casesPath, JSON.stringify(plainLayoutCases));
-			writeFileSync(
-				sourcePath,
-				String.raw`
-import Foundation
-
-/// Exercise the public adapter when the command cannot be found.
-@main
-struct Runner {
-	/// Emit the wrapper results and plain layout cases as JSON to preserve whitespace.
-	static func main() throws {
-		// A missing absolute path makes the fallback independent of the search path.
-		let options = CliStyleOptions(binary: "/missing/cli-style", width: 12)
-		// Include a column with a width limit and one with no usable field key.
-		let columns: [[String: Any]] = [
-			["key": "name", "label": "Name"],
-			["key": "state", "label": "State", "maxWidth": 6, "overflow": "truncate"],
-			["key": "owners", "label": "Owners"],
-			["key": NSNull(), "label": "Ignored"],
-		]
-		let rows: [[String: Any]] = [
-			["name": "運", "state": Optional.some("awaiting approval") as Any, "owners": ["a", "b"]],
-			["name": "worker", "state": NSNull(), "owners": "ops\ndev"],
-			["name": "api", "owners": ["team": "ops"]],
-		]
-		// The last sibling follows all three levels of the preceding item.
-		let items: [[String: Any]] = [
-			["text": "One"],
-			["text": "Two\nMore", "items": [["text": "Nested", "items": ["Deeper"]]]],
-			["text": "Three"],
-		]
-		// Supply representative values for each public wrapper.
-		let wrappers = try [
-			"agentTranscript": CliStyle.agentTranscript(entries: [["role": "tool", "content": ["Started", "Finished"]]], options: options),
-			"auditFinding": CliStyle.auditFinding(result: "warning", finding: "Check labels", options: options),
-			"barChart": CliStyle.barChart(rows: [["label": "Builds", "value": 4]], options: options),
-			"bulletList": CliStyle.bulletList(items: items, options: options),
-			"chip": CliStyle.chip(label: "New", options: options),
-			"commandResult": CliStyle.commandResult(result: "success", summary: "Book saved", options: options),
-			"compactDataTable": CliStyle.compactDataTable(columns: [columns[0]], rows: [rows[0]], summary: "One service", options: options),
-			"confirmationResult": CliStyle.confirmationResult(state: "confirmed", action: "Delete", item: "branch", detail: "Removed.", options: options),
-			"diagnosticReport": CliStyle.diagnosticReport(checks: [["name": "Bun", "context": ["found": true]]], options: options),
-			"diffBlock": CliStyle.diffBlock(lines: [["type": "added", "text": "new"]], options: options),
-			"divider": CliStyle.divider(label: "Results", dividerWidth: 7, options: options),
-			"emptyState": CliStyle.emptyState(detail: "Try later.", options: options),
-			"errorBlock": CliStyle.errorBlock(lines: ["Check logs"], options: options),
-			"help": CliStyle.help(title: "Shelf", options: options),
-			"hint": CliStyle.hint(message: "Check logs", options: options),
-			"labelledLine": CliStyle.labelledLine(label: "Path", message: "/tmp/x\n/tmp/y", icon: ">", options: options),
-			"nextStepBlock": CliStyle.nextStepBlock(nextStep: "Run checks", options: options),
-			"panel": CliStyle.panel(lines: ["First", "Second"], title: "Notes", options: options),
-			"progressBar": CliStyle.progressBar(value: 4, options: options),
-			"quoteBlock": CliStyle.quoteBlock(lines: ["Quoted text\nNext line"], title: "Source", options: options),
-			"row": CliStyle.row(label: "Check", value: "one\titem\nnext", options: options),
-			"rowGroup": CliStyle.rowGroup(rows: [
-				["label": "運\t", "value": "one\titem\nnext", "result": "success"],
-				["label": "Node", "value": "24", "separator": ": "],
-				["label": "Bun", "value": "1", "separator": ""],
-				["label": "Z", "value": "0", "separator": NSNull()],
-				["label": "", "value": "hidden"],
-			], separator: " | ", options: options),
-			"sparkline": CliStyle.sparkline(values: [3, 9, 4], options: options),
-			"span": CliStyle.span(value: "Ready", options: options),
-			"status": CliStyle.status(type: "warning", options: options),
-			"step": CliStyle.step(label: "Install", state: "current", options: options),
-			"stepProgress": CliStyle.stepProgress(steps: ["Build", "Publish"], options: options),
-			"table": CliStyle.table(columns: columns, rows: rows, options: options),
-			"taskSummary": CliStyle.taskSummary(result: "partial", task: "Run checks", options: options),
-		]
-		// Generic payloads also accept Foundation values and mixed collections.
-		let values: [Any] = [NSNumber(value: 1), NSNumber(value: true), NSNull(), Optional<Int>.none as Any]
-		let generic = try [
-			"typedRow": CliStyle.render("row", data: ["label": "Build", "value": values, "result": "success", "labelWidth": NSNumber(value: 10), "separator": ": "], options: options),
-			"emptyColumns": CliStyle.render("table", data: ["columns": [["key": "", "label": "Name"]], "rows": rows], options: options),
-			"emptyRows": CliStyle.render("compact-data-table", data: ["columns": columns, "rows": [NSNull()], "title": "Empty"], options: options),
-			"tabbedTable": CliStyle.table(columns: [["key": "item", "label": "A\tB"], ["key": "flag", "label": "Flag"]], rows: [["item": "e\u{301}\tX\nLong", "flag": "yes"]], options: options),
-			"customDivider": CliStyle.render("divider", data: ["character": "=", "dividerWidth": 12, "label": "Results"], options: options),
-			"fractionalDivider": CliStyle.render("divider", data: ["dividerWidth": NSNumber(value: 3.75)], options: options),
-			"pendingStep": CliStyle.step(label: "Install", options: options),
-			"completeStep": CliStyle.step(label: "Install", state: "complete", options: options),
-			"resultStep": CliStyle.step(label: "Install", state: "warning", options: options),
-			"unknownStep": CliStyle.step(label: "Install", state: "unsupported", options: options),
-			"zeroExitCode": CliStyle.render("command-result", data: ["result": "success", "exitCode": NSNumber(value: 0.0)], options: options),
-			"nonFiniteExitCode": CliStyle.render("command-result", data: ["result": "failed", "exitCode": Double.infinity], options: options),
-			"oversizedBarWidth": CliStyle.render("progress-bar", data: ["value": 50, "barWidth": 1e30], options: options),
-			"nonFiniteProgress": CliStyle.render("progress-bar", data: ["value": Double.nan, "max": Double.infinity, "barWidth": Double.infinity], options: options),
-			"nonFiniteStepPosition": CliStyle.render("step-progress", data: ["steps": ["Read", "Write"], "current": Double.infinity], options: options),
-			"nonFiniteSparkline": CliStyle.sparkline(values: [1, .nan, 2], options: options),
-			"wholeDoubleSparkline": CliStyle.sparkline(values: [9_999_999_999_999_998.0, -9_999_999_999_999_998.0], options: options),
-			"largeProgressCount": CliStyle.progressBar(max: 9_007_199_254_740_993, value: 9_007_199_254_740_992, barWidth: 1, options: options),
-		]
-
-		// Read the same JSON records as the Python fallback.
-		let input = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
-		guard let cases = try JSONSerialization.jsonObject(with: input) as? [String: [[String: Any]]] else {
-			throw CocoaError(.fileReadCorruptFile)
-		}
-
-		var parity: [String: [String]] = [:]
-		for (renderer, entries) in cases {
-			parity[renderer] = try entries.map { try CliStyle.render(renderer, data: $0, options: options) }
-		}
-
-		// Keep the exact padding and empty lines when passing text back to the test.
-		let output: [String: Any] = ["wrappers": wrappers, "generic": generic, "parity": parity]
-		let json = try JSONSerialization.data(withJSONObject: output)
-		print(String(decoding: json, as: UTF8.self))
-	}
-}
-`,
-			);
-
-			// Use the same adapter sources as the public Swift package.
-			const compilation = spawnSync(
-				"swiftc",
-				["-o", binaryPath, ...swiftAdapterSources, sourcePath],
-				{ encoding: "utf8", killSignal: "SIGKILL", timeout: 20_000 },
-			);
-
-			expectSwiftCommandSuccess(compilation, "Swift fallback layout runner compilation");
-
-			// Force colour to check that the fallback adds no terminal codes.
-			const result = spawnSync(binaryPath, [casesPath], {
-				encoding: "utf8",
-				env: forcedColourEnv,
-				killSignal: "SIGKILL",
-				timeout: 5_000,
+			writeFileSync(commandPath, ["#!/bin/sh", "printf '%s\\n' \"$@\"", "cat", ""].join("\n"), {
+				mode: 0o700,
 			});
 
-			expectSwiftCommandSuccess(result, "Swift fallback layout runner");
-			expect(result.stderr).toBe("");
-
-			// Every new generated wrapper needs a call in this runner.
-			const wrapperSource = readFileSync(swiftWrappersPath, "utf8");
-
-			const exportedNames = Array.from(
-				wrapperSource.matchAll(/\bpublic static func (\w+)\(/gu),
-				([, name]) => name,
-			);
-
-			const { wrappers, generic, parity } = JSON.parse(result.stdout);
-
-			expect(Object.keys(wrappers).sort()).toEqual(exportedNames.sort());
-
-			// These fixtures use Swift arrays of strings, records or numbers and non-empty dictionaries.
-			const swiftCollection = /\[(?:"|\{|\[|\s*-?\d[^\]\n]*,)/u;
-
-			for (const [renderer, rendered] of Object.entries(wrappers)) {
-				expect(typeof rendered, renderer).toBe("string");
-				expect(rendered.trim(), renderer).not.toBe("");
-				expect(rendered, renderer).not.toMatch(swiftCollection);
-				expect(rendered, renderer).toBe(stripAnsi(rendered));
-			}
-
-			expect(wrappers.rowGroup.split("\n")).toEqual([
-				"OK 運     | one item",
-				"            next",
-				"Node     : 24",
-				"Bun      1",
-				"Z          0",
-			]);
-
-			expect(wrappers.table.split("\n")).toEqual([
-				"Name    State              Owners",
-				"------  -----------------  --------------",
-				"運      awaiting approval  a,b",
-				"worker                     ops",
-				"                           dev",
-				'api                        {"team":"ops"}',
-			]);
-
-			expect(wrappers.bulletList.split("\n")).toEqual([
-				"* One",
-				"* Two",
-				"  More",
-				"  * Nested",
-				"    * Deeper",
-				"* Three",
-			]);
-
-			expect(wrappers.row).toBe("Check  one item\n       next");
-			expect(wrappers.compactDataTable).toBe("Data\nOne service\n\nName\n----\n運");
-			expect(wrappers.confirmationResult).toBe(
-				"Confirmation result\n\nOK Confirmed Delete - branch\n\nDetail\nRemoved.",
-			);
-			expect(wrappers.panel).toBe("Notes\nFirst\nSecond");
-			expect(wrappers.quoteBlock).toBe("Source\n| Quoted text\n| Next line");
-			expect(wrappers.labelledLine).toBe("> Path: /tmp/x\n        /tmp/y");
-			expect(wrappers.emptyState).toBe("- No results Try later.");
-			expect(wrappers.chip).toBe("[New]");
-			expect(wrappers.divider).toBe("Results ");
-			expect(wrappers.step).toBe("... Install");
-			expect(wrappers.progressBar).toBe("[#-------------------] 4% (4/100)");
-			expect(wrappers.stepProgress).toBe("1/2 ... Build\n2/2 - Publish");
-			expect(wrappers.barChart).toBe("Builds  #################### 4");
-			expect(wrappers.sparkline).toBe("latest=4 min=3 max=9");
-
-			expect(parity["command-result"][0]).toBe(
+			writeFileSync(
+				sourcePath,
 				[
-					"Save a book",
-					"",
-					"OK Success Book saved",
-					"",
-					"Command    shelf add",
-					"Exit code  0",
-					"Duration   12 ms",
-					"",
-					"Details",
-					"* Catalogue updated",
-					"  Local copy saved",
+					"@main",
+					"struct Runner {",
+					"  static func main() throws {",
+					'    let defaults = ["--width", "80", "--no-colour"]',
+					"    let ui: CliStyle",
+					"    if CommandLine.arguments.count > 1 {",
+					"      ui = CliStyle(options: defaults, binary: CommandLine.arguments[1], throwsWhenMissing: true)",
+					"    } else {",
+					"      ui = CliStyle(options: defaults, throwsWhenMissing: true)",
+					"    }",
+					'    let options = ["--future-mode", "with spaces", "--width", "120"]',
+					'    let output = try ui.render("future-renderer", ["label": "Build"], options: options)',
+					"    print(output)",
+					"  }",
+					"}",
 				].join("\n"),
 			);
 
-			// Ask Python to render the same file through its public fallback.
-			const python = runPythonFallback([
-				`with open(${JSON.stringify(casesPath)}, encoding='utf-8') as source:`,
-				"    cases = json.load(source)",
-				"print(json.dumps({name: [cli_style.render(name, data, **missing) for data in entries] for name, entries in cases.items()}))",
+			// Build once, then put a separate limit on the subprocess that uses the fake command.
+			const compilation = spawnSync("swiftc", ["-o", binaryPath, swiftAdapterSource, sourcePath], {
+				encoding: "utf8",
+				timeout: 60_000,
+			});
+
+			expectSwiftCommandSuccess(compilation, "Swift option forwarding runner compilation");
+
+			const result = spawnSync(binaryPath, [commandPath], { encoding: "utf8", timeout: 10_000 });
+
+			expectSwiftCommandSuccess(result, "Swift option forwarding runner");
+			expect(result.stderr).toBe("");
+			expect(result.stdout.split("\n")).toEqual([
+				"render",
+				"future-renderer",
+				"--width",
+				"80",
+				"--no-colour",
+				"--future-mode",
+				"with spaces",
+				"--width",
+				"120",
+				'{"label":"Build"}',
+				"",
 			]);
 
-			expect(parity).toEqual(python);
-
-			expect(generic).toEqual({
-				typedRow: "OK Build  : 1,true,,",
-				emptyColumns: "",
-				emptyRows: "",
-				tabbedTable: ["A   B  Flag", "-----  ----", "e\u0301  X   yes", "Long   "].join("\n"),
-				customDivider: "Results ====",
-				fractionalDivider: "---",
-				pendingStep: "- Install",
-				completeStep: "OK Install",
-				resultStep: "! Install",
-				unknownStep: "? Install",
-				zeroExitCode: "Command result\n\nOK Success\n\nExit code  0",
-				nonFiniteExitCode: "Command result\n\nx Failed",
-				oversizedBarWidth: "[##########----------] 50% (50/100)",
-				nonFiniteProgress: "[--------------------] 0% (0/100)",
-				nonFiniteStepPosition: "1/2 ... Read\n2/2 - Write",
-				nonFiniteSparkline: "",
-				wholeDoubleSparkline: "latest=-9999999999999998 min=-9999999999999998 max=9999999999999998",
-				largeProgressCount: "[#] 100% (9007199254740992/9007199254740993)",
+			// Find the fixture by name and keep the system directories for its call to cat.
+			const defaultCommand = spawnSync(binaryPath, [], {
+				encoding: "utf8",
+				env: { ...process.env, PATH: `${directory}:/usr/bin:/bin` },
+				timeout: 10_000,
 			});
+
+			expectSwiftCommandSuccess(defaultCommand, "Swift option forwarding with cli-style on PATH");
+			expect(defaultCommand.stderr).toBe("");
+			expect(defaultCommand.stdout).toBe(result.stdout);
 		} finally {
 			rmSync(directory, { force: true, recursive: true });
 		}
-	}, 40_000);
+	}, 90_000);
+
+	test("Swift adapter returns sorted JSON and warns once across two values when cli-style is missing", () => {
+		// The executable inside this directory is deliberately absent.
+		const directory = mkdtempSync(join(tmpdir(), "cli-style-swift-missing-"));
+		const sourcePath = join(directory, "runner.swift");
+		const binaryPath = join(directory, "runner");
+		const missingPath = join(directory, "missing-cli-style");
+
+		try {
+			writeFileSync(
+				sourcePath,
+				[
+					"import Dispatch",
+					"import Foundation",
+					"",
+					"@main",
+					"struct Runner {",
+					"  static func main() throws {",
+					"    let binary = CommandLine.arguments[1]",
+					'    let data = ["value": "/path/to/project", "label": "Build"]',
+					"    switch CommandLine.arguments[2] {",
+					'    case "invalid":',
+					"      try reportInvalidInput(binary: binary)",
+					"      return",
+					'    case "strict":',
+					"      try reportMissingCommand(data, binary: binary)",
+					"      return",
+					"    default:",
+					"      break",
+					"    }",
+					"",
+					"    // Let several threads encounter the missing command before checking the JSON.",
+					"    let ui = CliStyle(binary: binary)",
+					"    DispatchQueue.concurrentPerform(iterations: 16) { _ in",
+					"      do {",
+					'        _ = try ui.render("row", data)',
+					"      } catch {",
+					'        fatalError("Expected JSON, got \\(error)")',
+					"      }",
+					"    }",
+					'    let plainUi = CliStyle(options: ["--plain"], binary: binary)',
+					'    print(try plainUi.render("row", data))',
+					"  }",
+					"",
+					"  /// Print the diagnostic from a missing executable with JSON fallback disabled.",
+					"  static func reportMissingCommand(_ data: [String: Any], binary: String) throws {",
+					"    let ui = CliStyle(binary: binary, throwsWhenMissing: true)",
+					"    do {",
+					'      _ = try ui.render("row", data)',
+					'      fatalError("Expected notFound")',
+					"    } catch CliStyleError.notFound(let message) {",
+					'      print("notFound: \\(message)")',
+					"    }",
+					"  }",
+					"",
+					"  /// Exercise invalid input before the adapter tries to resolve the command.",
+					"  static func reportInvalidInput(binary: String) throws {",
+					"    let ui = CliStyle(binary: binary)",
+					"    do {",
+					'      _ = try ui.render("row", ["label": Date()])',
+					'      fatalError("Expected invalidInput")',
+					"    } catch CliStyleError.invalidInput(let message) {",
+					'      print("invalidInput: \\(message)")',
+					"    }",
+					"  }",
+					"}",
+				].join("\n"),
+			);
+
+			// The same runner exercises invalid input with either command path.
+			const compilation = spawnSync("swiftc", ["-o", binaryPath, swiftAdapterSource, sourcePath], {
+				encoding: "utf8",
+				timeout: 60_000,
+			});
+
+			expectSwiftCommandSuccess(compilation, "Swift missing command runner compilation");
+
+			for (const binary of [missingPath, "./bin/cli-style.js"]) {
+				const invalid = spawnSync(binaryPath, [binary, "invalid"], {
+					encoding: "utf8",
+					timeout: 10_000,
+				});
+
+				expectSwiftCommandSuccess(invalid, `Swift invalid input with ${binary}`);
+				expect(invalid.stdout).toBe("invalidInput: data is not JSON-serialisable\n");
+				expect(invalid.stderr).toBe("");
+			}
+
+			const strict = spawnSync(binaryPath, [missingPath, "strict"], {
+				encoding: "utf8",
+				timeout: 10_000,
+			});
+
+			expectSwiftCommandSuccess(strict, "Swift missing command runner with throwsWhenMissing");
+			expect(strict.stdout).toBe("notFound: cli-style binary not found: " + missingPath + "\n");
+			expect(strict.stderr).toBe("");
+
+			const result = spawnSync(binaryPath, [missingPath, "fallback"], {
+				encoding: "utf8",
+				timeout: 10_000,
+			});
+
+			expectSwiftCommandSuccess(result, "Swift missing command runner");
+			expect(result.stdout).toBe(
+				["{", '  "label" : "Build",', '  "value" : "/path/to/project"', "}", ""].join("\n"),
+			);
+			expect(result.stderr).toBe(swiftMissingCommandWarning);
+		} finally {
+			rmSync(directory, { force: true, recursive: true });
+		}
+	}, 90_000);
 });

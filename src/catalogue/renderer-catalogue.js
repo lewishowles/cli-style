@@ -81,8 +81,8 @@ export const renderOptions = [
 // name), or compatibility-only omissions without changing the JavaScript
 // renderer contract. The render command requires parameters marked required,
 // adapterRequired or renderRequired. Only the render command uses renderRequired.
-// Python's diff_block() and Swift's CliStyle.diffBlock() omit lines from the JSON
-// when the caller leaves it out, so the render command refuses those calls.
+// Python's diff_block() leaves the lines field out of the JSON when the caller
+// omits it, so the render command refuses those calls.
 /** @type {{api: string, category: string, fixture: string|undefined, name: string, params: RendererParameter[]}[]} */
 const rendererDefinitions = [
 	{
