@@ -176,11 +176,47 @@ Use renderer names from the tables below, for example `status`, `row`, `diagnost
 
 ### Bash
 
-Source the Bash adapter, then use convenience helpers for common primitive and per-script pattern renderers:
+Source the adapter in Bash or zsh, then pass a renderer name, fields and any render flags to `cli_style_render`.
 
 ```bash
 source "$(cli-style adapter-path bash)"
 
+cli_style_render status type=success label="Build passed" --plain
+cli_style_render progress-bar label=Files value:=3 max:=10
+cli_style_render error-block title="Build failed" lines+="First line" lines+="Second line"
+```
+
+- `name=value` passes text. Quote values containing spaces or shell characters.
+- `name:=value` passes a JSON value such as a number, `true`, `false`, or `null`.
+- `name+=value` adds text to a list. Repeat the field for each item in order.
+
+For scripts that must work without the command, source the adapter by file path. For example, from a project with the npm package installed:
+
+```bash
+source "node_modules/@lewishowles/cli-style/adapters/bash/cli-style.sh"
+```
+
+Pass prebuilt JSON or an object with nested records on standard input. Omit the field arguments so `cli_style_render` reads that input.
+
+```bash
+cli_style_render diagnostic-report --profile diagnostic <<'JSON'
+{
+  "title": "Release checks",
+  "checks": [
+    {
+      "name": "README",
+      "result": "success"
+    }
+  ]
+}
+JSON
+```
+
+If `cli-style` is missing or cannot start, the adapter writes a warning to standard error and returns success. It prints piped JSON unchanged or writes the fields as one line of JSON to standard output.
+
+The named helpers take positional arguments for common renderers and build the JSON for you.
+
+```bash
 label='Build "passed"'
 detail="/path/to/project"
 
@@ -197,8 +233,6 @@ cli_style_confirmation_result confirmed "Publish release" "v0.6.0" "Tag push sta
 cli_style_next_step_block "Update helpers scripts" "Wrappers are now available" "scripts/setup.sh --check" "" --plain
 ```
 
-The convenience functions build JSON internally, so callers do not need to escape quotes, backslashes, or paths by hand.
-
 Direct Bash calls use `cli-style`'s native stdout detection. When a helper's output is captured, the adapter cannot know where the captured text will be written, so set `FORCE_COLOR=1` explicitly when the destination is an interactive terminal:
 
 ```bash
@@ -210,23 +244,7 @@ Python and Swift automatically set `FORCE_COLOR=1` for the child render process 
 Set `CLI_STYLE_BIN` when `cli-style` is not on `PATH`:
 
 ```bash
-CLI_STYLE_BIN="/path/to/cli-style" cli_style_status success "Build passed" "" --plain
-```
-
-Use `cli_style_render` for literal or prebuilt JSON, especially for aggregate patterns or multi-item pattern fields:
-
-```bash
-cli_style_render diagnostic-report --profile diagnostic <<'JSON'
-{
-  "title": "Release checks",
-  "checks": [
-    {
-      "name": "README",
-      "result": "success"
-    }
-  ]
-}
-JSON
+CLI_STYLE_BIN="/path/to/cli-style" cli_style_render status type=success label="Build passed" --plain
 ```
 
 ### Python
@@ -554,7 +572,7 @@ The Bash adapter also exposes scalar convenience wrappers for per-script usage:
 | `cli_style_confirmation_result` | `confirmation-result` | `state`, `action`, `item`, `detail`                                        |
 | `cli_style_next_step_block`     | `next-step-block`     | `next`, `reason`, `command`, `alternative`                                 |
 
-Pass an empty string for optional positional fields you want to skip. Use `cli_style_render` or `cli_style_render_json` for aggregate reports, tables, transcripts, and multi-item arrays.
+Pass an empty string for optional positional fields you want to skip. Use `cli_style_render` or `cli_style_render_json` with prebuilt JSON for nested records.
 
 In Swift, call `render()` on a `CliStyle` value with any of these renderer names and the fields it accepts.
 

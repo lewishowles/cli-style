@@ -28,6 +28,7 @@ cli_style_has_binary() {
 # @param  {string}  value
 #     String value to encode.
 cli_style_json_string() {
+	# Text to encode as a JSON string.
 	local value="${1:-}"
 
 	value="${value//\\/\\\\}"
@@ -37,6 +38,24 @@ cli_style_json_string() {
 	value="${value//$'\n'/\\n}"
 	value="${value//$'\r'/\\r}"
 	value="${value//$'\t'/\\t}"
+
+	if [[ "$value" == *[[:cntrl:]]* ]]; then
+		# Code point of each control character that JSON requires us to escape.
+		local code
+		# Octal digits for printf's portable byte escape.
+		local octal_code
+		# The literal control character to replace.
+		local character
+		# Its JSON Unicode escape.
+		local escape
+
+		for ((code = 1; code <= 31; code++)); do
+			printf -v octal_code '%03o' "$code"
+			printf -v character '%b' "\\0$octal_code"
+			printf -v escape '\\u%04x' "$code"
+			value="${value//"$character"/$escape}"
+		done
+	fi
 
 	printf '"%s"' "$value"
 }
@@ -85,22 +104,29 @@ cli_style_json_integer_or_null() {
 # @param  {string}  ...
 #     Render flags passed through to `cli-style render`.
 cli_style_render_json() {
+	# Renderer name passed to the command.
 	local renderer="${1:-}"
+	# Prebuilt JSON supplied by the caller.
 	local json="${2:-}"
 
 	shift 2
-	printf '%s\n' "$json" | cli_style_render "$renderer" "$@"
+	printf '%s\n' "$json" | _cli_style_render_stdin "$renderer" "$@"
 }
 
-# Render stdin JSON through the shared cli-style command.
+# Render fields or JSON from standard input through the shared cli-style command.
 #
 # @param  {string}  renderer
 #     Stable renderer name accepted by `cli-style render`.
 # @param  {string}  ...
-#     Render flags passed through to `cli-style render`.
+#     Fields in name=value, name:=JSON or name+=item form, and render flags.
 cli_style_render() {
+	# Use zero-based arrays in zsh and restore the caller's options on return.
+	if [[ -n "${ZSH_VERSION:-}" ]]; then
+		setopt local_options ksh_arrays
+	fi
+
+	# Renderer name to pass to the command.
 	local renderer="${1:-}"
-	local binary
 
 	if [[ "$renderer" == "" ]]; then
 		printf 'Missing renderer\n' >&2
@@ -108,14 +134,162 @@ cli_style_render() {
 	fi
 
 	shift
-	binary="$(cli_style_binary)"
 
-	if ! cli_style_has_binary "$binary"; then
-		printf 'cli-style binary not found: %s\n' "$binary" >&2
-		return 127
+	# Arguments forwarded to the command in the order supplied.
+	local -a render_arguments=()
+	# Field names in the order they first appear.
+	local -a field_names=()
+	# Encoded JSON values for the corresponding fields.
+	local -a field_values=()
+	# Markers for fields that accept list items.
+	local -a field_lists=()
+	# Number of fields collected so far.
+	local field_count=0
+	# Current argument from the caller.
+	local argument
+	# Field name before the first equals sign.
+	local field_name
+	# Field value after the first equals sign.
+	local field_value
+	# Whether this field sets a JSON value, adds a list item, or sets text.
+	local field_kind
+	# Index of the field being set or extended.
+	local index
+
+	for argument in "$@"; do
+		# Flags and arguments without a field name pass through unchanged.
+		if [[ "$argument" != *=* || "$argument" == -* || "$argument" == "="* || "$argument" == ":="* || "$argument" == "+="* ]]; then
+			render_arguments+=("$argument")
+			continue
+		fi
+
+		field_name="${argument%%=*}"
+		field_value="${argument#*=}"
+
+		# Only a suffix on the name selects raw JSON or a list item.
+		field_kind=""
+		case "$field_name" in
+			*:)
+				field_kind=":"
+				field_name="${field_name%:}"
+				;;
+			*+)
+				field_kind="+"
+				field_name="${field_name%+}"
+				;;
+		esac
+
+		# Reuse the first occurrence of a field so list items may be interleaved.
+		for ((index = 0; index < field_count; index++)); do
+			if [[ "${field_names[index]}" == "$field_name" ]]; then
+				break
+			fi
+		done
+
+		if ((index == field_count)); then
+			field_names[index]="$field_name"
+			field_values[index]=""
+			field_lists[index]=""
+			field_count="${#field_names[@]}"
+		fi
+
+		case "$field_kind" in
+			:)
+				# Replace line breaks with tabs to keep the JSON on one line.
+				# Both are whitespace between JSON values and errors inside strings.
+				field_values[index]="${field_value//$'\n'/$'\t'}"
+				field_values[index]="${field_values[index]//$'\r'/$'\t'}"
+				;;
+			+)
+				if [[ "${field_lists[index]}" == "+" ]]; then
+					field_values[index]+=","
+				else
+					field_values[index]=""
+				fi
+				field_values[index]+="$(cli_style_json_string "$field_value")"
+				;;
+			*)
+				field_values[index]="$(cli_style_json_string "$field_value")"
+				;;
+		esac
+		field_lists[index]="$field_kind"
+	done
+
+	# Bash 3.2 under set -u needs an explicit guard for an empty array.
+	if ((field_count == 0)); then
+		_cli_style_render_stdin "$renderer" ${render_arguments[@]+"${render_arguments[@]}"}
+		return
 	fi
 
-	"$binary" render "$renderer" "$@"
+	# JSON object assembled from the supplied fields.
+	local json="{"
+	# Separator inserted before each field after the first.
+	local separator=""
+	for ((index = 0; index < field_count; index++)); do
+		json+="$separator$(cli_style_json_string "${field_names[index]}"):"
+		if [[ "${field_lists[index]}" == "+" ]]; then
+			json+="[${field_values[index]}]"
+		else
+			json+="${field_values[index]}"
+		fi
+		separator=","
+	done
+
+	cli_style_render_json "$renderer" "$json}" ${render_arguments[@]+"${render_arguments[@]}"}
+}
+
+# Render JSON from standard input, or print it with a warning if the command cannot start.
+#
+# @param  {string}  renderer
+#     Stable renderer name accepted by `cli-style render`.
+# @param  {string}  ...
+#     Arguments passed through unchanged.
+_cli_style_render_stdin() {
+	if [[ "${1:-}" == "" ]]; then
+		printf 'Missing renderer\n' >&2
+		return 2
+	fi
+
+	# Configured command to run.
+	local binary
+	binary="$(cli_style_binary)"
+
+	# Preserve piped JSON, including its trailing newlines, for the fallback.
+	local json=""
+	# The exit code to return, or 127 if the command is unavailable.
+	local exit_code=127
+
+	if [[ -t 0 ]]; then
+		# Leave the terminal attached so the command can report missing input itself.
+		if cli_style_has_binary "$binary"; then
+			exit_code=0
+			"$binary" render "$@" || exit_code=$?
+		fi
+		case "$exit_code" in
+			126|127)
+				printf 'cli-style binary not found: %s\n' "$binary" >&2
+				return 127
+				;;
+			*) return "$exit_code" ;;
+		esac
+	fi
+
+	IFS= read -r -d '' json || :
+
+	if cli_style_has_binary "$binary"; then
+		exit_code=0
+		# With pipefail, printf could fail if the command exits before reading stdin.
+		# Process substitution preserves the command's own exit code.
+		"$binary" render "$@" < <(printf '%s' "$json") || exit_code=$?
+	fi
+
+	case "$exit_code" in
+		126|127)
+			printf '%s\n' 'Warning: the cli-style command is not available, so this output is unstyled.' >&2
+			printf '%s' "$json"
+			;;
+		*) return "$exit_code" ;;
+	esac
 }
 
 # Render a result status line from Bash string values.

@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { which } from "bun";
 import { describe, expect, test } from "bun:test";
 import { createCliStyle, stripAnsi } from "../../src/index.js";
 
@@ -28,6 +29,16 @@ const swiftAdapterSource = "adapters/swift/Sources/CliStyle/CliStyle.swift";
 // Compare the whole stderr stream, including the warning's final newline.
 const missingCommandWarning =
 	"Warning: the cli-style command is not available, so this output is unstyled.\n";
+
+// Exercise the system Bash separately even when PATH points to a newer version.
+const adapterShells = ["bash"];
+
+if (existsSync("/bin/bash")) {
+	adapterShells.push("/bin/bash");
+}
+if (which("zsh")) {
+	adapterShells.push("zsh");
+}
 
 // Both adapters render the same command help, including an option with a default.
 const helpContent = {
@@ -316,25 +327,182 @@ describe("Adapter smoke tests", () => {
 		expect(result.stderr).toBe("");
 	});
 
-	test("Bash adapter fails clearly when cli-style is unavailable", () => {
-		const result = spawnSync(
-			"bash",
-			[
-				"-c",
+	describe.each(adapterShells)("Bash adapter in %s", (shell) => {
+		/**
+		 * Source the adapter in a shell with strict error handling and run a script.
+		 *
+		 * @param  {string}  script
+		 *     Commands to run after sourcing the adapter.
+		 * @param  {object}  [options]
+		 *     Extra options for the subprocess.
+		 * @returns  {object}
+		 *     The subprocess exit code and output streams.
+		 */
+		function runAdapter(script, options = {}) {
+			return spawnSync(
+				shell,
+				["-c", `set -euo pipefail\nsource adapters/bash/cli-style.sh\n${script}`],
+				{
+					encoding: "utf8",
+					killSignal: "SIGKILL",
+					timeout: 2_000,
+					...options,
+				},
+			);
+		}
+
+		test("passes fields and ordered options to any renderer without reading stdin", () => {
+			const result = runAdapter(
 				[
-					"source adapters/bash/cli-style.sh",
-					"CLI_STYLE_BIN=\"/missing/cli-style\" cli_style_render status <<'JSON'",
-					"{}",
-					"JSON",
+					"show_input() { printf '%s\\n' \"$@\"; cat; }",
+					'CLI_STYLE_BIN=show_input cli_style_render future-renderer --width 80 lines+="First line" label="a := b" lines+= --width=80 count:=3 lines+="Last line" value=x=y',
+					"IFS= read -r remaining",
+					"printf '%s\\n' \"$remaining\"",
 				].join("\n"),
-			],
-			{
-				encoding: "utf8",
+				{ input: "stdin is still available\n" },
+			);
+
+			expect(result.error).toBeUndefined();
+			expect(result.status).toBe(0);
+			expect(result.stderr).toBe("");
+
+			const [command, renderer, width, widthValue, widthOption, json, remaining] = result.stdout
+				.trimEnd()
+				.split("\n");
+
+			expect([command, renderer, width, widthValue, widthOption]).toEqual([
+				"render",
+				"future-renderer",
+				"--width",
+				"80",
+				"--width=80",
+			]);
+
+			expect(JSON.parse(json)).toEqual({
+				lines: ["First line", "", "Last line"],
+				label: "a := b",
+				count: 3,
+				value: "x=y",
+			});
+
+			expect(remaining).toBe("stdin is still available");
+		});
+
+		test("renders fields through the installed command entry point", () => {
+			const result = runAdapter(
+				'CLI_STYLE_BIN="$PWD/bin/cli-style.js" cli_style_render status type=success label="Build passed" --plain',
+			);
+
+			expect(result.error).toBeUndefined();
+			expect(result.status).toBe(0);
+			expect(result.stdout).toBe("OK Build passed\n");
+			expect(result.stderr).toBe("");
+		});
+
+		test("preserves the command's diagnostic and exit code for invalid raw JSON", () => {
+			const result = runAdapter(
+				'CLI_STYLE_BIN="$PWD/bin/cli-style.js" cli_style_render status type=success label:=nope',
+				{ env: forcedColourEnv },
+			);
+
+			expect(result.error).toBeUndefined();
+			expect(result.status).toBe(65);
+			expect(result.stdout).toBe("");
+			expect(result.stderr).toContain("Render input must be valid JSON.");
+			expect(result.stderr).not.toContain("\u001b");
+		});
+
+		test("escapes control characters in a named renderer's text", () => {
+			const text = Array.from({ length: 31 }, (_, index) => String.fromCharCode(index + 1)).join(
+				"",
+			);
+
+			const result = runAdapter('CLI_STYLE_BIN=/missing/cli-style cli_style_hint "$MESSAGE"', {
+				env: { ...process.env, MESSAGE: text },
+			});
+
+			expect(result.error).toBeUndefined();
+			expect(result.status).toBe(0);
+			expect(result.stderr).toBe(missingCommandWarning);
+			expect(JSON.parse(result.stdout)).toEqual({ message: text });
+		});
+
+		test("prints piped JSON unchanged when the command is missing", () => {
+			const input = '  {\n  "label": "Build passed"\n}\n\n';
+
+			const result = runAdapter("CLI_STYLE_BIN=/missing/cli-style cli_style_render status", {
+				input,
+			});
+
+			expect(result.error).toBeUndefined();
+			expect(result.status).toBe(0);
+			expect(result.stdout).toBe(input);
+			expect(result.stderr).toBe(missingCommandWarning);
+		});
+
+		test("passes prebuilt JSON and flag values containing an equals sign", () => {
+			const result = runAdapter(
+				[
+					"show_input() { printf '%s\\n' \"$@\"; cat; }",
+					'CLI_STYLE_BIN=show_input cli_style_render_json future-renderer "{}" --option x=y',
+				].join("\n"),
+			);
+
+			expect(result.error).toBeUndefined();
+			expect(result.status).toBe(0);
+			expect(result.stdout).toBe("render\nfuture-renderer\n--option\nx=y\n{}\n");
+			expect(result.stderr).toBe("");
+		});
+
+		test.each([126, 127])("prints one line of JSON when the command exits %i", (exitCode) => {
+			const result = runAdapter(
+				[
+					`unavailable() { printf '%s\\n' 'Cannot start' >&2; return ${exitCode}; }`,
+					"CLI_STYLE_BIN=unavailable cli_style_render status 'label=Build passed' count:=3",
+				].join("\n"),
+			);
+
+			expect(result.error).toBeUndefined();
+			expect(result.status).toBe(0);
+			expect(result.stdout).toBe('{"label":"Build passed","count":3}\n');
+			expect(result.stderr).toBe(`Cannot start\n${missingCommandWarning}`);
+		});
+
+		test.skipIf(!which("script") || !["darwin", "linux"].includes(process.platform))(
+			"reports missing input without waiting for terminal input",
+			() => {
+				const commands = [
+					"set -euo pipefail",
+					"source adapters/bash/cli-style.sh",
+					"[[ -t 0 ]]",
+					'exit_code=0; CLI_STYLE_BIN="$PWD/bin/cli-style.js" cli_style_render status --plain || exit_code=$?',
+					'[[ "$exit_code" == 64 ]]',
+					"exit_code=0; CLI_STYLE_BIN=/missing/cli-style cli_style_render status || exit_code=$?",
+					'[[ "$exit_code" == 127 ]]',
+					'printf "%s\\n" "Both exit codes matched"',
+				].join("\n");
+
+				const terminalArgs =
+					process.platform === "darwin"
+						? ["-q", "/dev/null", shell, "-c", commands]
+						: ["-qc", `${shell} -c '${commands}'`, "/dev/null"];
+
+				const result = spawnSync("script", terminalArgs, {
+					encoding: "utf8",
+					input: "",
+					killSignal: "SIGKILL",
+					timeout: 2_000,
+				});
+
+				expect(result.error).toBeUndefined();
+				expect(result.status).toBe(0);
+				expect(result.stdout).toContain("Pipe a JSON object into cli-style render.");
+				expect(result.stdout).toContain("cli-style binary not found: /missing/cli-style");
+				expect(result.stdout).toContain("Both exit codes matched");
+				expect(result.stdout).not.toContain(missingCommandWarning.trimEnd());
+				expect(result.stderr).toBe("");
 			},
 		);
-
-		expect(result.status).toBe(127);
-		expect(result.stderr).toContain("cli-style binary not found: /missing/cli-style");
 	});
 
 	test("Python adapter renders through cli-style render", () => {
