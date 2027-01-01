@@ -676,6 +676,20 @@ test.each(usageErrors)("Explains $code for $args in JSON", ({ args, code, messag
 	expect(readJsonLine(result.stdout)).toEqual({ ok: false, error: { code, message } });
 });
 
+test.each([
+	{ args: ["--profile=agent", "--profile", "ci"], showsAccent: false },
+	{ args: ["--profile=ci", "--profile", "agent"], showsAccent: true },
+])("Styles the render error using the last profile in $args", ({ args, showsAccent }) => {
+	const result = runCli(["render", "list", ...args], { env: forcedColourEnv });
+
+	expect(result).toEqual({
+		exitCode: 64,
+		stderr: expect.stringContaining('"list" is not a renderer.'),
+		stdout: "",
+	});
+	expect(result.stderr.includes("▌")).toBe(showsAccent);
+});
+
 test("Keeps prefix options, inline values and shell quotes in an option correction", () => {
 	const result = runCli(["--plain", "render", "status", "--widht=42", "it's extra"]);
 

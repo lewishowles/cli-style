@@ -63,4 +63,24 @@ describe("Profile resolution", () => {
 
 		expect(profile).toBe(profiles.AGENT);
 	});
+
+	test.each([
+		{ argv: ["--profile", "agent", "--profile", "ci"] },
+		{ argv: ["--profile", "agent", "--profile=ci"] },
+		{ argv: ["--profile=agent", "--profile", "ci"] },
+		{ argv: ["--profile=agent", "--profile=ci"] },
+	])("Uses the last profile in $argv", ({ argv }) => {
+		const profile = resolveProfile({ argv });
+
+		expect(profile).toBe(profiles.CI);
+	});
+
+	test.each([{ argv: ["--profile"] }, { argv: ["--profile=x"] }])(
+		"Uses the human profile for a missing or unknown value in $argv",
+		({ argv }) => {
+			const profile = resolveProfile({ argv, profile: profiles.AGENT });
+
+			expect(profile).toBe(profiles.HUMAN);
+		},
+	);
 });

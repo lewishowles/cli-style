@@ -38,26 +38,30 @@ export function resolveProfile(options = {}) {
 }
 
 /**
- * Read `--profile value` or `--profile=value` from CLI args.
+ * Read the last `--profile value` or `--profile=value` from CLI arguments.
  *
  * @param  {string[]}  argv
  *     CLI arguments to inspect.
  * @returns  {string|null}
- *     Profile flag value when present.
+ *     The selected value, an empty string for a missing value, or null when there is no flag.
  */
 function readProfileFlag(argv) {
+	// The equals sign separates an inline value from the option name.
 	const profilePrefix = "--profile=";
-	const inlineProfile = argv.find((arg) => arg.startsWith(profilePrefix));
 
-	if (inlineProfile !== undefined) {
-		return inlineProfile.slice(profilePrefix.length);
+	// Start at the end so either spelling can override an earlier flag.
+	for (let index = argv.length - 1; index >= 0; index--) {
+		// This argument may contain the value or leave it to the next argument.
+		const argument = argv[index];
+
+		if (argument.startsWith(profilePrefix)) {
+			return argument.slice(profilePrefix.length);
+		}
+
+		if (argument === "--profile") {
+			return argv[index + 1] ?? "";
+		}
 	}
 
-	const profileFlagIndex = argv.indexOf("--profile");
-
-	if (profileFlagIndex === -1) {
-		return null;
-	}
-
-	return argv[profileFlagIndex + 1] ?? "";
+	return null;
 }
