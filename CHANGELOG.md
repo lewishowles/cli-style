@@ -27,6 +27,7 @@
 ### Fixed
 
 - The Swift adapter no longer freezes when a renderer returns a large amount of output.
+- On Linux, Swift tools keep running when `cli-style` exits before reading all their input.
 
 ## 0.21.0 - 2026-12-29
 

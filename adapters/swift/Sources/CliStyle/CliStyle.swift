@@ -193,6 +193,28 @@ public struct CliStyle: Sendable {
 			guard fcntl(descriptor, F_SETNOSIGPIPE, 1) == 0 else {
 				return
 			}
+		#elseif os(Linux) && canImport(Glibc)
+			// Only the thread sending input blocks SIGPIPE. The child is already running.
+			var blockedSignals = sigset_t()
+			// Restore every signal in the writing thread's original mask.
+			var previousMask = sigset_t()
+			guard sigemptyset(&blockedSignals) == 0,
+				sigaddset(&blockedSignals, SIGPIPE) == 0,
+				pthread_sigmask(SIG_BLOCK, &blockedSignals, &previousMask) == 0
+			else {
+				return
+			}
+
+			defer { _ = pthread_sigmask(SIG_SETMASK, &previousMask, nil) }
+
+			// A SIGPIPE that was pending before the write belongs to the caller.
+			var pendingSignals = sigset_t()
+			guard sigpending(&pendingSignals) == 0 else {
+				return
+			}
+
+			// Standard signals can coalesce, so leave a previously pending SIGPIPE alone.
+			let hadPendingSigpipe = sigismember(&pendingSignals, SIGPIPE) == 1
 		#endif
 
 		// Swift 5.9's default macOS target predates FileHandle.write(contentsOf:).
@@ -215,6 +237,16 @@ public struct CliStyle: Sendable {
 				if written == -1 && errno == EINTR {
 					continue
 				}
+
+				#if os(Linux) && canImport(Glibc)
+					if written == -1 && errno == EPIPE && !hadPendingSigpipe {
+						// Poll because a caller that ignores SIGPIPE may have no signal to discard.
+						var timeout = timespec(tv_sec: 0, tv_nsec: 0)
+						while sigtimedwait(&blockedSignals, nil, &timeout) == -1 && errno == EINTR {
+							// Another signal interrupted the poll. Try again before restoring the mask.
+						}
+					}
+				#endif
 
 				return
 			}

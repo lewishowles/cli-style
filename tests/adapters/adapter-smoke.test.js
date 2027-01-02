@@ -160,14 +160,17 @@ function normalisePseudoTerminalOutput(value) {
  * @param  {string}  description
  *     Command description for failure output.
  * @returns  {void}
- *     Nothing when the command succeeded; throws with the exit code and stderr when it failed, so
- *     a failing Swift run can be diagnosed from the test log alone.
+ *     Nothing when the command succeeded; throws with the signal or exit code and stderr when it
+ *     failed, so a failing Swift run can be diagnosed from the test log alone.
  */
 function expectSwiftCommandSuccess(result, description) {
 	if (result.status !== 0) {
+		// A process killed by a signal has no exit code.
+		const termination = result.signal ? `signal ${result.signal}` : `exit code ${result.status}`;
+		// Show whether the process printed any diagnostics before stopping.
 		const stderr = result.stderr.trim() || "(no stderr output)";
 
-		throw new Error(`${description} failed with exit code ${result.status}: ${stderr}`);
+		throw new Error(`${description} failed with ${termination}: ${stderr}`);
 	}
 }
 
