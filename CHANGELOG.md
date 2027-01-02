@@ -2,13 +2,31 @@
 
 ## Unreleased
 
+## 0.22.0 - 2027-01-02
+
 ### Breaking changes
 
 - BREAKING: Starting the installed `cli-style` command directly now requires Node.js 20 or newer. Without Node.js, use the standalone binary, `bunx --bun @lewishowles/cli-style`, or `bun run --bun <script>` for package scripts that use the command. A leading `--` before the command name is now reported as an unexpected argument.
+- BREAKING: The Swift adapter now has one general call. Create a `CliStyle` value, then call `try ui.render("status", ["type": "success", "label": "Build passed"])` with any renderer name. This replaces `CliStyleOptions`, the static `CliStyle.render(_:data:options:)` and every named function, such as `CliStyle.status()`. Pass command flags as strings, for example `CliStyle(options: ["--width", "80", "--plain"])`, and pass `binary:` and `throwsWhenMissing:` when creating the value.
+- BREAKING: When the `cli-style` command is missing or cannot start, the Python and Swift adapters now return the data as indented JSON and write a warning to standard error once per process. Previously, a missing command gave sorted `key: value` lines without a warning, and a command that could not start raised an error. To get an error in both cases, use `raise_on_missing=True` in Python or `throwsWhenMissing: true` in Swift.
+- BREAKING: When the `cli-style` command is missing or cannot start, the Bash adapter now writes a warning to standard error, prints the data as JSON and returns success. Previously, it printed an error and returned a non-zero exit code. Scripts that relied on that exit code should check for the command themselves. This also applies to the named helpers, such as `cli_style_status`.
+
+### Added
+
+- `cli_style_render` in Bash and zsh now accepts fields as arguments, so you can use any renderer without writing JSON: `name=value` for text, `name:=value` for numbers and other JSON values, and `name+=value` to add to a list. Piped JSON still works.
+- Added a `CliStyle` class to the Python adapter. `CliStyle(options=["--width", "80"]).render("status", {...})` accepts any renderer name and any command flag, including ones added in later versions.
 
 ### Changed
 
 - When you pass `--profile` more than once, the last value wins. You can mix `--profile value` and `--profile=value`.
+
+### Deprecated
+
+- The named Python functions, such as `status()`, the module-level Python `render()`, and the named Bash helpers, such as `cli_style_status`, will be removed in a later release. Use `CliStyle(...).render()` in Python and `cli_style_render` in Bash instead.
+
+### Fixed
+
+- The Swift adapter no longer freezes when a renderer returns a large amount of output.
 
 ## 0.21.0 - 2026-12-29
 
