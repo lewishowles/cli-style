@@ -1143,6 +1143,12 @@ describe("Adapter smoke tests", () => {
 				reason: "cli-style render failed with exit code 127",
 			},
 			{
+				failure: "a two-line error and exit code 127",
+				script:
+					"#!/bin/sh\nprintf 'Interpreter was not found.\\nCheck the first line of the script.\\n' >&2\nexit 127\n",
+				reason: "Interpreter was not found.\nCheck the first line of the script.",
+			},
+			{
 				failure: "rejected input",
 				script: "#!/bin/sh\nprintf 'Invalid renderer input.\\n' >&2\nexit 1\n",
 				reason: "Invalid renderer input.",
@@ -1214,8 +1220,8 @@ describe("Adapter smoke tests", () => {
 						if (isRejected) {
 							expect(result.stdout).toBe(`renderFailed: ${reason}\n`);
 						} else if (throwsWhenMissing) {
-							// Foundation's launch diagnostic varies by platform.
-							expect(result.stdout).toMatch(/^notFound: cli-style could not start\. .+\n$/u);
+							// The system's error message varies by platform and can span several lines.
+							expect(result.stdout).toMatch(/^notFound: cli-style could not start\. .+\n$/su);
 
 							if (reason) {
 								expect(result.stdout).toContain(reason);
